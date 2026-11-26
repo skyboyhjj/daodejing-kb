@@ -107,8 +107,12 @@ npx wrangler pages deploy .
 - **实现**：`make-s2t-data.js` 三模式（生成 / `--check` / `--accept-same`）+ 同形字快照 `s2t-known-same.txt`；新增 npm scripts `s2t` / `s2t:check` / `s2t:accept`
 - **文件**：`scripts/make-s2t-data.js`、`scripts/s2t-known-same.txt`、`package.json`、`AGENTS.md`（第六节）
 
+### 4. 同步部署（古版竖排 + 繁体转换）
+- **实现**：古版竖排 + 繁体转换改动已 `git commit` + `push`（commit `3087f6a`），Cloudflare Pages 已同步部署
+- **状态**：完成
+
 ## 待办
-- 同步 Cloudflare Pages：本次古版竖排 + 繁体转换改动尚未 `git commit` + `push`（待用户批准）
+- 【A 生僻字注音】方案（暂不实施，仅记录）：在 `chapters/*.html` 原文中给生僻字 / 多音易错字加拼音（`<ruby>` 标签），只注难字、不全文注音；多音字按王弼本语境定音，有争议者标注「或读 X」不抹掉考据；外挂增强实现（独立 JS/CSS + 注音数据），并纳入 s2t 复查流程。实施前需先起草「注音规约」（范围 / 多音字对照 / 争议处理 / 繁体兼容）。
 
 ## 新对话快速启动
 在新对话中引用此文件即可继续开发：
