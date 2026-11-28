@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 
     try {
         const body = req.body || {};
-        const { messages, level, user_id, feedback_type } = body;
+        const { messages, level, user_id, feedback_type, page_url, attachments } = body;
         const userLevel = level || 'L2';
 
         const deepseekResp = await fetch('https://api.deepseek.com/v1/chat/completions', {
@@ -82,10 +82,26 @@ export default async function handler(req, res) {
                 }
             }
 
-            // 存储反馈数据（必须在 res.json 之前 await）
+            // 飞书多维表格配置
+            var feishuConfig = {
+                appId: process.env.FEISHU_APP_ID,
+                appKey: process.env.FEISHU_APP_KEY,
+                baseId: process.env.FEISHU_BASE_ID,
+                tableId: process.env.FEISHU_TABLE_ID
+            };
+
+            // 存储反馈到飞书多维表格（必须在 res.json 之前 await）
             var savedRecord = null;
             try {
-                savedRecord = await saveFeedback(messages, feedbackType);
+                savedRecord = await saveFeedback({
+                    messages: messages,
+                    feedbackType: feedbackType,
+                    aiContent: aiContent,
+                    userId: user_id,
+                    pageUrl: page_url,
+                    attachments: attachments,
+                    config: feishuConfig
+                });
                 console.log('[Feedback] 反馈已存储:', savedRecord.id);
             } catch (err) {
                 console.error('[Feedback] 存储失败:', err.message);
@@ -99,9 +115,20 @@ export default async function handler(req, res) {
                 console.error('[Feedback] 邮件发送失败:', err.message);
             }
 
-            // 剥离 [FEEDBACK:CONFIRM] 标记，返回纯净内容给前端
-            data.choices[0].message.content = aiContent.replace('[FEEDBACK:CONFIRM]', '').trim();
+            // 剥离标记，返回纯净内容给前端
+            data.choices[0].message.content = aiContent
+                .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                .trim();
             data._feedbackConfirmed = true;
+        }
+
+        // 统一剥离系统标记（[FEEDBACK:*]、[MIRROR:*]），避免展示给用户
+        if (data.choices && data.choices[0] && data.choices[0].message) {
+            data.choices[0].message.content = (data.choices[0].message.content || '')
+                .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                .trim();
         }
 
         // 返回 AI 回复

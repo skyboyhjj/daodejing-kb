@@ -44,6 +44,12 @@ const PORT = parseInt(process.env.PORT || '8080', 10);
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || '';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'huihui-admin-local';
 
+// ===== 飞书多维表格（反馈数据落库） =====
+const FEISHU_APP_ID = process.env.FEISHU_APP_ID || '';
+const FEISHU_APP_KEY = process.env.FEISHU_APP_KEY || '';
+const FEISHU_BASE_ID = process.env.FEISHU_BASE_ID || '';
+const FEISHU_TABLE_ID = process.env.FEISHU_TABLE_ID || '';
+
 // ===== 元数据存储 =====
 // ⚠️ 元数据 CRUD 逻辑的规范定义在 api/_shared/metadata-store.js
 // 修改逻辑时请更新该文件，此处为本地开发便利保留副本
@@ -495,6 +501,8 @@ function handleChatAPI(req, res) {
             var level = body.level || 'L2';
             var userId = body.user_id || '';
             var feedbackTypeFromClient = body.feedback_type || '';
+            var pageUrl = body.page_url || '';
+            var attachments = body.attachments || [];
 
             fetch('https://api.deepseek.com/v1/chat/completions', {
                 method: 'POST',
@@ -538,24 +546,37 @@ function handleChatAPI(req, res) {
                             }
                         }
 
-                        // 存储反馈
-                        var savedRecord = null;
-                        try {
-                            savedRecord = saveFeedbackLocal(messages, feedbackType);
-                            console.log('[Feedback] 反馈已存储:', savedRecord.id);
-                        } catch (err) {
-                            console.error('[Feedback] 存储失败:', err.message);
+                        // 写入飞书多维表格（方案 A）；失败时 console.log 结构化兜底，保证不丢
+                        var feedbackFields = buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments);
+                        if (FEISHU_APP_ID && FEISHU_APP_KEY && FEISHU_BASE_ID && FEISHU_TABLE_ID) {
+                            appendFeedbackRecordWithRetry(feedbackFields, 3, 1000)
+                                .then(function () {
+                                    console.log('[Feedback] 已写入飞书多维表格:', feedbackFields['反馈ID']);
+                                })
+                                .catch(function (err) {
+                                    console.error('[Feedback] 写入飞书多维表格失败（已重试 3 次），进入兜底记录:', err.message);
+                                    console.log('[Feedback-FALLBACK] ' + JSON.stringify(feedbackFields));
+                                    console.log('[Feedback-FALLBACK-ERROR] ' + (err && err.stack ? err.stack : String(err)));
+                                });
+                        } else {
+                            console.warn('[Feedback] 未配置飞书多维表格环境变量，已兜底记录');
+                            console.log('[Feedback-FALLBACK] ' + JSON.stringify(feedbackFields));
                         }
 
-                        // 发送邮件
-                        var emailBody = buildFeedbackEmailBody(messages, feedbackType, aiContent, userId);
-                        sendFeedbackEmail(emailBody, feedbackType).catch(function (err) {
-                            console.error('[Feedback] 邮件发送失败:', err.message);
-                        });
-
                         // 剥离标记并添加确认信号
-                        data.choices[0].message.content = aiContent.replace('[FEEDBACK:CONFIRM]', '').trim();
+                        data.choices[0].message.content = aiContent
+                            .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                            .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                            .trim();
                         data._feedbackConfirmed = true;
+                    }
+
+                    // 统一剥离系统标记（[FEEDBACK:*]、[MIRROR:*]），避免展示给用户
+                    if (data.choices && data.choices[0] && data.choices[0].message) {
+                        data.choices[0].message.content = (data.choices[0].message.content || '')
+                            .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                            .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                            .trim();
                     }
 
                     res.writeHead(200, {
@@ -846,6 +867,214 @@ function saveFeedbackLocal(messages, feedbackType) {
 
     console.log('[FeedbackStore] ' + JSON.stringify(record));
     return record;
+}
+
+// ===== 飞书多维表格写入（方案 A：服务端 Open API） =====
+// tenant_access_token 内存缓存，约 2 小时有效期，提前 60 秒刷新
+var _feishuTokenCache = { token: null, expiresAt: 0 };
+
+async function getFeishuTenantToken() {
+    if (_feishuTokenCache.token && Date.now() < _feishuTokenCache.expiresAt - 60000) {
+        return _feishuTokenCache.token;
+    }
+    if (!FEISHU_APP_ID || !FEISHU_APP_KEY) {
+        throw new Error('未配置 FEISHU_APP_ID / FEISHU_APP_KEY 环境变量');
+    }
+    var resp = await fetch('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app_id: FEISHU_APP_ID, app_secret: FEISHU_APP_KEY })
+    });
+    if (!resp.ok) {
+        var errText = await resp.text();
+        throw new Error('获取 tenant_access_token 失败: ' + resp.status + ' ' + errText);
+    }
+    var data = await resp.json();
+    if (data.code !== 0 || !data.tenant_access_token) {
+        throw new Error('获取 tenant_access_token 失败: ' + JSON.stringify(data));
+    }
+    _feishuTokenCache.token = data.tenant_access_token;
+    _feishuTokenCache.expiresAt = Date.now() + (data.expire || 7200) * 1000;
+    return _feishuTokenCache.token;
+}
+
+// 上传图片到飞书云空间，返回 file_token（用于附件字段）
+async function uploadImageToFeishu(filename, mime, buffer) {
+    var token = await getFeishuTenantToken();
+    var form = new FormData();
+    form.append('file_name', filename);
+    form.append('parent_type', 'bitable_image');
+    form.append('size', String(buffer.length));
+    form.append('file', new Blob([buffer], { type: mime }), filename);
+
+    var resp = await fetch('https://open.feishu.cn/open-apis/drive/v1/medias/upload_all', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token },
+        body: form
+    });
+    if (!resp.ok) {
+        var errText = await resp.text();
+        throw new Error('上传图片失败: ' + resp.status + ' ' + errText);
+    }
+    var data = await resp.json();
+    if (data.code !== 0 || !data.data || !data.data.file_token) {
+        throw new Error('上传图片失败: ' + JSON.stringify(data));
+    }
+    return data.data.file_token;
+}
+
+// 新增一条反馈记录到多维表格
+async function appendFeedbackRecord(fields) {
+    var token = await getFeishuTenantToken();
+    var url = 'https://open.feishu.cn/open-apis/bitable/v1/apps/' + FEISHU_BASE_ID
+        + '/tables/' + FEISHU_TABLE_ID + '/records';
+    var resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ fields: fields })
+    });
+    if (!resp.ok) {
+        var errText = await resp.text();
+        throw new Error('写入多维表格失败: ' + resp.status + ' ' + errText);
+    }
+    var data = await resp.json();
+    if (data.code !== 0) {
+        throw new Error('写入多维表格失败: ' + JSON.stringify(data));
+    }
+    return data.data;
+}
+
+// 带重试的反馈记录写入：失败自动重试（默认 3 次，指数退避），最终失败抛出最后一个错误
+async function appendFeedbackRecordWithRetry(fields, maxAttempts, baseDelayMs) {
+    maxAttempts = maxAttempts || 3;
+    baseDelayMs = baseDelayMs || 1000;
+    var lastErr = null;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            var result = await appendFeedbackRecord(fields);
+            if (attempt > 1) {
+                console.log('[Feedback] 第 ' + attempt + ' 次尝试写入成功:', fields['反馈ID']);
+            }
+            return result;
+        } catch (err) {
+            lastErr = err;
+            if (attempt < maxAttempts) {
+                var delay = baseDelayMs * Math.pow(2, attempt - 1);
+                console.warn('[Feedback] 第 ' + attempt + ' 次写入失败，' + delay + 'ms 后重试:', err.message);
+                await new Promise(function (resolve) { setTimeout(resolve, delay); });
+            }
+        }
+    }
+    throw lastErr;
+}
+
+// 组装与飞书表「反馈记录」一致的字段对象（key 用字段名，value 用 CellValue 结构）
+function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments) {
+    var typeMap = { bug: '报错', suggestion: '建议', help: '帮助', general: '其他' };
+    var typeLabel = typeMap[feedbackType] || '其他';
+
+    // 反馈内容：所有用户消息去掉技术标记后拼接
+    var content = '';
+    var userMsgs = (messages || []).filter(function (m) { return m.role === 'user'; });
+    for (var i = 0; i < userMsgs.length; i++) {
+        var clean = (userMsgs[i].content || '')
+            .replace(/\[FEEDBACK[^\]]*\]\s*/g, '')
+            .replace(/__META__:.*$/gm, '')
+            .trim();
+        if (clean) {
+            content += (content ? '\n---\n' : '') + clean;
+        }
+    }
+
+    var aiSummary = (aiContent || '')
+        .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+        .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+        .trim();
+
+    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    _feedbackCounter += 1;
+    var id = 'FB-' + dateStr + '-' + String(_feedbackCounter).padStart(3, '0');
+
+    var attachValues = (attachments || []).map(function (t) {
+        return { file_token: t };
+    });
+
+    return {
+        '反馈ID': id,
+        '反馈类型': typeLabel,
+        '反馈内容': content || '(空)',
+        '用户ID': userId || 'anonymous',
+        '页面URL': pageUrl ? { link: pageUrl, text: pageUrl } : null,
+        '提交时间': Date.now(),
+        'AI汇总': aiSummary,
+        '状态': '待处理',
+        '附件': attachValues
+    };
+}
+
+// ===== POST /api/upload-image — 反馈图片上传（返回 file_token） =====
+function handleUploadImageAPI(req, res) {
+    if (req.method === 'OPTIONS') {
+        res.writeHead(204, {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type'
+        });
+        res.end();
+        return;
+    }
+
+    if (req.method !== 'POST') {
+        sendJSON(res, 405, { error: 'Method not allowed' });
+        return;
+    }
+
+    parseBody(req, function (err, body) {
+        if (err) {
+            sendJSON(res, 400, { error: '请求格式错误: ' + err.message });
+            return;
+        }
+
+        var filename = body.filename || 'image.jpg';
+        var mime = body.mime || '';
+        var dataBase64 = body.data || '';
+
+        var allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (allowedMime.indexOf(mime) === -1) {
+            sendJSON(res, 400, { error: '仅支持 jpg / png / webp / gif 图片' });
+            return;
+        }
+
+        if (!dataBase64) {
+            sendJSON(res, 400, { error: '缺少图片数据' });
+            return;
+        }
+
+        var buffer;
+        try {
+            buffer = Buffer.from(dataBase64, 'base64');
+        } catch (e) {
+            sendJSON(res, 400, { error: '图片数据格式错误' });
+            return;
+        }
+
+        if (buffer.length > 5 * 1024 * 1024) {
+            sendJSON(res, 400, { error: '图片不能超过 5MB' });
+            return;
+        }
+
+        uploadImageToFeishu(filename, mime, buffer)
+            .then(function (fileToken) {
+                sendJSON(res, 200, { file_token: fileToken });
+            })
+            .catch(function (e) {
+                console.error('[Feedback] 图片上传失败:', e.message);
+                sendJSON(res, 500, { error: '图片上传失败，请稍后重试' });
+            });
+    });
 }
 
 // ===== POST /api/family_chat — 亲子对话代理 DeepSeek API =====
@@ -1582,6 +1811,12 @@ var server = http.createServer(function (req, res) {
     // /api/chat → 代理
     if (pathname === '/api/chat') {
         handleChatAPI(req, res);
+        return;
+    }
+
+    // /api/upload-image → 反馈图片上传（飞书附件）
+    if (pathname === '/api/upload-image') {
+        handleUploadImageAPI(req, res);
         return;
     }
 

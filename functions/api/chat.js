@@ -41,7 +41,7 @@ export async function onRequest(context) {
 
     try {
         const body = await request.json();
-        const { messages, level, user_id, feedback_type } = body;
+        const { messages, level, user_id, feedback_type, page_url, attachments } = body;
         const userLevel = level || 'L2';
 
         const deepseekResp = await fetch('https://api.deepseek.com/v1/chat/completions', {
@@ -91,9 +91,25 @@ export async function onRequest(context) {
                 }
             }
 
-            // 存储反馈（Cloudflare 使用 context.waitUntil 处理异步）
+            // 飞书多维表格配置
+            var feishuConfig = {
+                appId: env.FEISHU_APP_ID,
+                appKey: env.FEISHU_APP_KEY,
+                baseId: env.FEISHU_BASE_ID,
+                tableId: env.FEISHU_TABLE_ID
+            };
+
+            // 存储反馈到飞书多维表格（Cloudflare 使用 context.waitUntil 处理异步）
             context.waitUntil(
-                saveFeedback(messages, feedbackType)
+                saveFeedback({
+                    messages: messages,
+                    feedbackType: feedbackType,
+                    aiContent: aiContent,
+                    userId: user_id,
+                    pageUrl: page_url,
+                    attachments: attachments,
+                    config: feishuConfig
+                })
                     .then(function (record) {
                         console.log('[Feedback] 反馈已存储:', record.id);
                         return record;
@@ -112,8 +128,19 @@ export async function onRequest(context) {
             );
 
             // 剥离标记并添加确认信号
-            data.choices[0].message.content = aiContent.replace('[FEEDBACK:CONFIRM]', '').trim();
+            data.choices[0].message.content = aiContent
+                .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                .trim();
             data._feedbackConfirmed = true;
+        }
+
+        // 统一剥离系统标记（[FEEDBACK:*]、[MIRROR:*]），避免展示给用户
+        if (data.choices && data.choices[0] && data.choices[0].message) {
+            data.choices[0].message.content = (data.choices[0].message.content || '')
+                .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
+                .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
+                .trim();
         }
 
         return new Response(JSON.stringify(data), {

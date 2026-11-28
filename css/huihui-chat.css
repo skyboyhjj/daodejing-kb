@@ -538,3 +538,90 @@
         padding: 4px 10px;
     }
 }
+
+/* ============================================================
+   反馈图片附件栏
+   ============================================================ */
+.huihui-feedback-attach {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #faf8f0;
+    border-bottom: 1px solid #d4c9a8;
+    flex-shrink: 0;
+}
+
+.huihui-attach-btn {
+    padding: 4px 12px;
+    border-radius: 14px;
+    border: 1px solid #2e5f5f;
+    background: #f0ede0;
+    color: #2e5f5f;
+    font-size: 12px;
+    font-family: var(--hui-font);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s, color 0.2s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.huihui-attach-btn:hover {
+    background: #2e5f5f;
+    color: #faf8f0;
+}
+
+.huihui-attach-hint {
+    font-size: 11px;
+    color: #b5aa8f;
+    white-space: nowrap;
+}
+
+.huihui-attach-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+}
+
+.huihui-attach-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 6px 3px 10px;
+    border-radius: 12px;
+    background: #e8f0ee;
+    border: 1px solid rgba(46, 95, 95, 0.15);
+    font-size: 11px;
+    color: #2b3b3b;
+}
+
+.huihui-attach-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 140px;
+}
+
+.huihui-attach-remove {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(46, 95, 95, 0.15);
+    color: #2e5f5f;
+    cursor: pointer;
+    font-size: 10px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.huihui-attach-remove:hover {
+    background: rgba(46, 95, 95, 0.30);
+}
