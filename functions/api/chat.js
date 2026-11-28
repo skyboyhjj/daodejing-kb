@@ -136,11 +136,6 @@ export async function onRequest(context) {
             data._feedbackConfirmed = true;
         }
 
-        // [FEEDBACK:ASK_IMAGE] 检测：AI 询问是否添加图片，通知前端弹出上传窗
-        if (aiContent && aiContent.indexOf('[FEEDBACK:ASK_IMAGE]') !== -1) {
-            data._feedbackAskImage = true;
-        }
-
         // 统一剥离系统标记（[FEEDBACK:*]、[MIRROR:*]），避免展示给用户
         if (data.choices && data.choices[0] && data.choices[0].message) {
             data.choices[0].message.content = (data.choices[0].message.content || '')

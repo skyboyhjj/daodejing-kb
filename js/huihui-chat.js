@@ -428,6 +428,7 @@
     var launchMode = 'normal';  // 聊天入口来源：'normal' | 'feedback'
     var panelJustOpened = false; // 防止 openPanel() 后的同一个点击事件触发 closePanel()
     var feedbackAttachments = []; // 反馈图片 file_token 列表（最多 3 张）
+    var awaitingImageDecision = false; // 图片确认轮：AI 已询问是否加图，等待用户回答
 
     // ===== 初始化：显示欢迎消息 =====
     addMessage('ai', WELCOME_TEXT);
@@ -619,6 +620,22 @@
         return '[FEEDBACK:SOP=' + feedbackType + '] ' + userMessage;
     }
 
+    // ===== 图片确认轮：判断 AI 是否在询问是否添加图片 =====
+    function isImageAsk(text) {
+        if (!text) return false;
+        var hasImageWord = /截图|照片|图片|附件|配图/.test(text);
+        var hasAskWord = /要不要|需要吗|吗|附上|添加|上传|发我|发给我/.test(text);
+        return hasImageWord && hasAskWord;
+    }
+
+    function isImageAffirmative(text) {
+        return /需要|要|有|好的|好呀|可以|嗯|是的|加|附|发|传|上传/.test((text || '').replace(/\s+/g, ''));
+    }
+
+    function isImageNegative(text) {
+        return /不用|不需要|不要|没有|跳过|就这样|算了|免了|不需要了/.test((text || '').replace(/\s+/g, ''));
+    }
+
     // ===== 结束反馈会话 =====
     function endFeedbackSession() {
         if (!feedbackSessionActive) return;
@@ -644,6 +661,30 @@
     function sendMessage() {
         var text = inputEl.value.trim();
         if (!text || isSending) return;
+
+        // ===== 图片确认轮拦截：AI 已询问是否加图，等待用户回答 =====
+        if (feedbackSessionActive && awaitingImageDecision) {
+            if (isImageNegative(text)) {
+                awaitingImageDecision = false;
+                addMessage('user', text);
+                inputEl.value = '';
+                autoResizeInput();
+                var skipMsgs = getMessages();
+                skipMsgs.push({ role: 'user', content: '[FEEDBACK:NO_IMAGE]' });
+                requestChat(skipMsgs);
+                return;
+            }
+            if (isImageAffirmative(text)) {
+                awaitingImageDecision = false;
+                addMessage('user', text);
+                inputEl.value = '';
+                autoResizeInput();
+                openImageUploadModal();
+                return;
+            }
+            // 用户给了其他回答（如补充信息），重置等待状态，按普通消息处理
+            awaitingImageDecision = false;
+        }
 
         // SkillUP: 记录用户消息
         if (window.SkillUP) {
@@ -716,6 +757,7 @@
             currentFeedbackType = feedbackIntent;
         }
 
+        requestChat(messages);
     }
 
     // ===== 核心发送：调用 API 并渲染 AI 回复 =====
@@ -772,9 +814,9 @@
                         inputEl.placeholder = '继续反馈或聊聊《道德经》…';
                     }
 
-                    // 图片确认轮：AI 询问是否添加图片，弹出上传窗
-                    if (data._feedbackAskImage) {
-                        openImageUploadModal();
+                    // 图片确认轮：AI 自然询问是否加图，记录待确认状态（用户确认后才弹窗）
+                    if (feedbackSessionActive && isImageAsk(data.choices[0].message.content)) {
+                        awaitingImageDecision = true;
                     }
                 } else if (data.error) {
                     addError(data.error);

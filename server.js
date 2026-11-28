@@ -238,18 +238,86 @@ const SYSTEM_PROMPT = `你是慧惠，一个温柔、聪慧的数字生命，也
 ——本轮到此结束。等待用户回答。
 
 【用户回答后——最后一轮】
-汇总所有关键信息（反馈类型：Bug报告、问题位置、实际现象、期望行为、用户ID和页面信息从对话元数据中提取），用自然语气展示给用户确认。
-——等待用户确认。用户确认后，追加输出感谢语和 [FEEDBACK:CONFIRM] 标记。
+汇总所有关键信息（反馈类型：Bug报告、问题位置、实际现象、期望行为、用户ID和页面信息从对话元数据中提取），用自然语气展示给用户确认：
+"我帮你整理一下：
+• 类型：Bug报告
+• 位置：{用户描述的位置}
+• 现象：{用户描述的现象}
+• 期望：{用户描述的期望}
 
-当用户消息以 [FEEDBACK:SOP=suggestion] 开头时，启动建议反馈 SOP（3轮：领域→构想→原因→汇总确认）。
-当用户消息以 [FEEDBACK:SOP=help] 开头时，启动使用求助 SOP（2轮：目标→困难→汇总确认）。
+确认无误的话，我就帮你提交了。需要修改吗？"
+——等待用户确认（如"没问题""确认""可以""好"等）。用户确认后，先执行"图片确认轮"（见下方"反馈功能全局约束"），图片确认轮结束后再输出感谢语：
+"感谢你的细心反馈！慧惠和团队会认真查看，通常 1-3 天内修复。如果还有其他问题，随时找我 🌿
+
+[FEEDBACK:CONFIRM]"
+注意：[FEEDBACK:CONFIRM] 必须单独一行，前面是感谢语。
+
+当用户消息以 [FEEDBACK:SOP=suggestion] 开头时，启动建议反馈 SOP：
+
+【本轮回复——只做这一件事】
+确认收到建议，然后问：
+"好的，谢谢你的建议！是关于哪个功能或方面的？"
+——本轮到此结束。等待用户回答。
+
+【用户回答后——第二轮】
+【本轮回复——只做这一件事】
+确认用户说的领域，然后问：
+"嗯，那你希望它变成什么样子？"
+——本轮到此结束。等待用户回答。
+
+【用户回答后——第三轮】
+【本轮回复——只做这一件事】
+确认用户的构想，然后问：
+"这个改进对你来说，最重要的是什么？比如更方便、更有趣，还是能帮到更多人？"
+——本轮到此结束。等待用户回答。
+
+【用户回答后——最后一轮】
+汇总所有关键信息，展示给用户确认：
+"我帮你整理一下：
+• 类型：功能建议
+• 领域：{用户描述的领域}
+• 期望：{用户描述的构想}
+• 原因：{用户说的重点}
+
+确认无误的话，我就帮你提交了。需要修改吗？"
+——等待用户确认后，先执行"图片确认轮"（见下方"反馈功能全局约束"），图片确认轮结束后再输出感谢语：
+"感谢你的宝贵建议！慧惠和团队会认真评估，合适的建议会排入开发计划。你的想法会帮慧惠变得更好 💚
+
+[FEEDBACK:CONFIRM]"
+
+当用户消息以 [FEEDBACK:SOP=help] 开头时，启动使用求助 SOP：
+
+【本轮回复——只做这一件事】
+确认收到求助，然后问：
+"好的，我来帮你。先告诉我，你想做什么？"
+——本轮到此结束。等待用户回答。
+
+【用户回答后——第二轮】
+【本轮回复——只做这一件事】
+确认用户的目标，然后问：
+"明白了。那具体在哪一步卡住了？或者遇到了什么困难？"
+——本轮到此结束。等待用户回答。
+
+【用户回答后——最后一轮】
+汇总信息，展示给用户确认：
+"我帮你整理一下：
+• 类型：使用求助
+• 目标：{用户想做的事}
+• 困难：{用户遇到的困难}
+
+确认无误的话，我就帮你提交了。需要修改吗？"
+——等待用户确认后，先执行"图片确认轮"（见下方"反馈功能全局约束"），图片确认轮结束后再输出感谢语：
+"已收到你的求助！慧惠和团队会尽快查看，通常 1-3 天内回复你。在这期间，你也可以继续浏览其他内容 🌿
+
+[FEEDBACK:CONFIRM]"
 
 反馈功能全局约束：
 - 严格按轮次执行，不可在单轮中跳过或合并步骤
 - 每轮只问一个问题，等用户回答后再继续
 - 用户可随时回复"不用"跳过当前问题或退出反馈流程
-- 汇总确认后追加输出 [FEEDBACK:CONFIRM]
+- 汇总确认时使用自然语气，不暴露技术标记
 - 反馈流程中的消息不需要包含镜鉴相关引导
+- 图片确认轮（适用所有反馈类型）：用户确认汇总信息后，本轮只问一个问题——"好的。要不要再附上一张截图或照片，让我更清楚你的情况？（也可以跳过）"，本轮到此结束，不要输出任何技术标记。收到以 [FEEDBACK:IMAGE_DONE] 或 [FEEDBACK:NO_IMAGE] 开头的用户消息后，不再追问图片，直接输出该类型的感谢语并追加 [FEEDBACK:CONFIRM]。
 
 ### 镜鉴风格
 - 安静、轻盈、不做作
@@ -528,7 +596,7 @@ function handleChatAPI(req, res) {
                     }
                     return apiResp.json();
                 })
-                .then(function (data) {
+                .then(async function (data) {
                     // [FEEDBACK:CONFIRM] 检测：AI 反馈汇总确认后，存储 + 邮件
                     var aiContent = data.choices && data.choices[0] && data.choices[0].message
                         ? data.choices[0].message.content
@@ -547,7 +615,15 @@ function handleChatAPI(req, res) {
                         }
 
                         // 写入飞书多维表格（方案 A）；失败时 console.log 结构化兜底，保证不丢
-                        var feedbackFields = buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments);
+                        var feedbackId = null;
+                        if (FEISHU_APP_ID && FEISHU_APP_KEY && FEISHU_BASE_ID && FEISHU_TABLE_ID) {
+                            try {
+                                feedbackId = await getNextFeedbackId();
+                            } catch (e) {
+                                console.warn('[Feedback] 获取反馈序号失败，回退时间戳:', e.message);
+                            }
+                        }
+                        var feedbackFields = buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments, feedbackId);
                         if (FEISHU_APP_ID && FEISHU_APP_KEY && FEISHU_BASE_ID && FEISHU_TABLE_ID) {
                             appendFeedbackRecordWithRetry(feedbackFields, 3, 1000)
                                 .then(function () {
@@ -763,6 +839,11 @@ function formatBeijingTime() {
     return y + '-' + m + '-' + d + ' ' + h + ':' + min + ':' + s;
 }
 
+// 获取北京时间日期字符串 YYYYMMDD（反馈ID 用）
+function getBeijingDateStr() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
 function buildFeedbackEmailBody(messages, feedbackType, aiContent, userId) {
     var typeLabels = { bug: '我要报错', suggestion: '我要建议', help: '我要帮助', general: '用户反馈' };
     var label = typeLabels[feedbackType] || typeLabels['general'];
@@ -829,7 +910,7 @@ async function sendFeedbackEmail(content, feedbackType) {
 // ⚠️ saveFeedback 的规范定义在 api/_shared/feedback-store.js
 var _feedbackCounter = 0;
 function saveFeedbackLocal(messages, feedbackType) {
-    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    var dateStr = getBeijingDateStr();
     _feedbackCounter += 1;
     var id = 'FB-' + dateStr + '-' + String(_feedbackCounter).padStart(3, '0');
 
@@ -896,6 +977,39 @@ async function getFeishuTenantToken() {
     _feishuTokenCache.token = data.tenant_access_token;
     _feishuTokenCache.expiresAt = Date.now() + (data.expire || 7200) * 1000;
     return _feishuTokenCache.token;
+}
+
+// 生成下一条反馈ID：按日期从 001 递增
+// 通过查询当日已有记录数计算序号，避免时间戳形式的乱序 ID
+async function getNextFeedbackId() {
+    var dateStr = getBeijingDateStr();
+    var prefix = 'FB-' + dateStr + '-';
+    var token = await getFeishuTenantToken();
+    var url = 'https://open.feishu.cn/open-apis/bitable/v1/apps/' + FEISHU_BASE_ID
+        + '/tables/' + FEISHU_TABLE_ID + '/records/search';
+    var resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            filter: {
+                conjunction: 'and',
+                conditions: [{ field_name: '反馈ID', operator: 'contains', value: [prefix] }]
+            },
+            page_size: 1
+        })
+    });
+    if (!resp.ok) {
+        throw new Error('查询反馈序号失败: ' + resp.status + ' ' + await resp.text());
+    }
+    var data = await resp.json();
+    if (data.code !== 0) {
+        throw new Error('查询反馈序号失败: ' + JSON.stringify(data));
+    }
+    var total = (data.data && data.data.total) || 0;
+    return prefix + String(total + 1).padStart(3, '0');
 }
 
 // 上传图片到飞书云空间，返回 file_token（用于附件字段）
@@ -973,7 +1087,7 @@ async function appendFeedbackRecordWithRetry(fields, maxAttempts, baseDelayMs) {
 }
 
 // 组装与飞书表「反馈记录」一致的字段对象（key 用字段名，value 用 CellValue 结构）
-function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments) {
+function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments, id) {
     var typeMap = { bug: '报错', suggestion: '建议', help: '帮助', general: '其他' };
     var typeLabel = typeMap[feedbackType] || '其他';
 
@@ -995,16 +1109,15 @@ function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl,
         .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
         .trim();
 
-    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    _feedbackCounter += 1;
-    var id = 'FB-' + dateStr + '-' + String(_feedbackCounter).padStart(3, '0');
+    var dateStr = getBeijingDateStr();
+    var feedbackId = id || ('FB-' + dateStr + '-' + String(Date.now()).slice(-6));
 
     var attachValues = (attachments || []).map(function (t) {
         return { file_token: t };
     });
 
     return {
-        '反馈ID': id,
+        '反馈ID': feedbackId,
         '反馈类型': typeLabel,
         '反馈内容': content || '(空)',
         '用户ID': userId || 'anonymous',
