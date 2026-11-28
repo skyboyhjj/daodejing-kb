@@ -141,6 +141,7 @@ export async function uploadImageToFeishu(filename, mime, bytes, config) {
     var form = new FormData();
     form.append('file_name', filename);
     form.append('parent_type', 'bitable_image');
+    form.append('parent_node', config.baseId);
     form.append('size', String(bytes.length));
     form.append('file', new Blob([bytes], { type: mime }), filename);
 

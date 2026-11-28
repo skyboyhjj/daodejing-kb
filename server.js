@@ -904,6 +904,7 @@ async function uploadImageToFeishu(filename, mime, buffer) {
     var form = new FormData();
     form.append('file_name', filename);
     form.append('parent_type', 'bitable_image');
+    form.append('parent_node', FEISHU_BASE_ID);
     form.append('size', String(buffer.length));
     form.append('file', new Blob([buffer], { type: mime }), filename);
 

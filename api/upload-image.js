@@ -31,7 +31,8 @@ export default async function handler(req, res) {
 
     var config = {
         appId: process.env.FEISHU_APP_ID,
-        appKey: process.env.FEISHU_APP_KEY
+        appKey: process.env.FEISHU_APP_KEY,
+        baseId: process.env.FEISHU_BASE_ID
     };
     if (!config.appId || !config.appKey) {
         return res.status(500).json({ error: '飞书应用凭证未配置' });

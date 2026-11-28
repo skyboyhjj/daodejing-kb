@@ -39,7 +39,8 @@ export async function onRequest(context) {
 
     var config = {
         appId: env.FEISHU_APP_ID,
-        appKey: env.FEISHU_APP_KEY
+        appKey: env.FEISHU_APP_KEY,
+        baseId: env.FEISHU_BASE_ID
     };
     if (!config.appId || !config.appKey) {
         return new Response(JSON.stringify({ error: '飞书应用凭证未配置' }), {
