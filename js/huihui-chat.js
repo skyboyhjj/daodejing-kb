@@ -367,7 +367,7 @@
         }
 
         // SkillUP: 检查所有触发规则（§4.1 + Phase 3 动态反馈）
-        if (window.SkillUP && window.SkillUP.isTrackingEnabled()) {
+        if (launchMode === 'normal' && window.SkillUP && window.SkillUP.isTrackingEnabled()) {
             // 始终记录本次访问（更新追踪数据）
             window.SkillUP.recordChapterVisit();
 
@@ -407,13 +407,13 @@
         }
 
         // ===== 用户许可征求（连续3天访问后轻声询问） =====
-        if (window.HuihuiConsent && window.HuihuiConsent.shouldAskForConsent()) {
+        if (launchMode === 'normal' && window.HuihuiConsent && window.HuihuiConsent.shouldAskForConsent()) {
             window.HuihuiConsent.markAsked();
             // 放在里程碑消息之后展示
             setTimeout(function () {
                 addMessage('ai', window.HuihuiConsent.getConsentMessage());
             }, 2000);
-        } else if (window.__skillupCardTrigger && window.HuihuiConsent &&
+        } else if (launchMode === 'normal' && window.__skillupCardTrigger && window.HuihuiConsent &&
                    !window.HuihuiConsent.hasUserConsented() &&
                    !window.HuihuiConsent.hasUserDeclined() &&
                    !window.HuihuiConsent.wasAskedToday()) {
