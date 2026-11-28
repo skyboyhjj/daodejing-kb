@@ -22,11 +22,17 @@ export async function getFeishuToken(config) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ app_id: config.appId, app_secret: config.appKey })
     });
+    var rawText = await resp.text();
+    console.log('[Feedback][token] status=' + resp.status + ' body=' + rawText.slice(0, 300));
     if (!resp.ok) {
-        var errText = await resp.text();
-        throw new Error('获取 tenant_access_token 失败: ' + resp.status + ' ' + errText);
+        throw new Error('获取 tenant_access_token 失败: ' + resp.status + ' ' + rawText);
     }
-    var data = await resp.json();
+    var data;
+    try {
+        data = JSON.parse(rawText);
+    } catch (e) {
+        throw new Error('获取 token 响应非 JSON: ' + rawText.slice(0, 200));
+    }
     if (data.code !== 0 || !data.tenant_access_token) {
         throw new Error('获取 tenant_access_token 失败: ' + JSON.stringify(data));
     }
