@@ -971,7 +971,7 @@
             console.log('[HuihuiChat] document click 被 panelJustOpened 拦截, target:', e.target.tagName, e.target.className);
             return;
         }
-        if (isOpen && !chatPanel.contains(e.target) && !chatBtn.contains(e.target)) {
+        if (isOpen && !chatPanel.contains(e.target) && !chatBtn.contains(e.target) && !imageModal.contains(e.target)) {
             console.log('[HuihuiChat] 点击面板外，关闭面板, target:', e.target.tagName, e.target.className);
             closePanel();
         }
