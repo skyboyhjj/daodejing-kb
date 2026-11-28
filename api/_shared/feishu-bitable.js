@@ -6,6 +6,11 @@
 
 var _tokenCache = { token: null, expiresAt: 0 };
 
+// 统一北京时间（UTC+8）生成日期字符串，与「提交时间」字段的本地时间保持一致
+function getBeijingDateStr() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
 /**
  * 获取 tenant_access_token（内存缓存，约 2h 有效）
  * @param {object} config - { appId, appKey }
@@ -69,7 +74,7 @@ export function buildFeedbackFields(messages, feedbackType, aiContent, userId, p
         .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
         .trim();
 
-    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    var dateStr = getBeijingDateStr();
     var feedbackId = id || ('FB-' + dateStr + '-' + String(Date.now()).slice(-6));
 
     var attachValues = (attachments || []).map(function (t) {
@@ -94,7 +99,7 @@ export function buildFeedbackFields(messages, feedbackType, aiContent, userId, p
  * 通过查询当日已有记录数计算序号，避免时间戳形式的乱序 ID
  */
 export async function getNextFeedbackId(config) {
-    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    var dateStr = getBeijingDateStr();
     var prefix = 'FB-' + dateStr + '-';
     var token = await getFeishuToken(config);
     var url = 'https://open.feishu.cn/open-apis/bitable/v1/apps/' + config.baseId
