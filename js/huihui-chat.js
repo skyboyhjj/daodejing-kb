@@ -63,6 +63,30 @@
     var container = document.createElement('div');
     container.innerHTML = chatHTML;
     document.body.appendChild(container);
+
+    // ===== 注入独立「上传图片」弹窗 =====
+    var imageModalHTML = '<div id="huihui-image-modal" class="huihui-image-modal" style="display:none">'
+        + '<div class="huihui-image-modal-mask"></div>'
+        + '<div class="huihui-image-modal-dialog" role="dialog" aria-modal="true" aria-label="添加图片">'
+        + '<div class="huihui-image-modal-header">'
+        + '<span class="huihui-image-modal-title">添加图片</span>'
+        + '<button class="huihui-image-modal-close" type="button" aria-label="关闭">✕</button>'
+        + '</div>'
+        + '<div class="huihui-image-modal-body">'
+        + '<div class="huihui-image-modal-hint">最多3张 · 每张≤5MB</div>'
+        + '<div class="huihui-image-modal-previews"></div>'
+        + '<button class="huihui-image-modal-add" type="button">📎 选择图片</button>'
+        + '<input type="file" class="huihui-image-modal-input" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:none">'
+        + '</div>'
+        + '<div class="huihui-image-modal-footer">'
+        + '<button class="huihui-image-modal-skip" type="button">跳过</button>'
+        + '<button class="huihui-image-modal-done" type="button">完成</button>'
+        + '</div>'
+        + '</div>'
+        + '</div>';
+    var imageModalContainer = document.createElement('div');
+    imageModalContainer.innerHTML = imageModalHTML;
+    document.body.appendChild(imageModalContainer);
     console.log('[HuihuiChat] HTML 已注入 DOM');
 
     // ===== DOM 引用 =====
@@ -77,6 +101,13 @@
     var attachBtn = document.querySelector('.huihui-attach-btn');
     var attachInput = document.querySelector('.huihui-attach-input');
     var attachPreviews = document.querySelector('.huihui-attach-previews');
+    var imageModal = document.querySelector('#huihui-image-modal');
+    var imageModalAdd = document.querySelector('.huihui-image-modal-add');
+    var imageModalInput = document.querySelector('.huihui-image-modal-input');
+    var imageModalPreviews = document.querySelector('.huihui-image-modal-previews');
+    var imageModalSkip = document.querySelector('.huihui-image-modal-skip');
+    var imageModalDone = document.querySelector('.huihui-image-modal-done');
+    var imageModalClose = document.querySelector('.huihui-image-modal-close');
     console.log('[HuihuiChat] DOM 引用获取: chatBtn=' + !!chatBtn + ', panel=' + !!chatPanel + ', messagesEl=' + !!messagesEl + ', inputEl=' + !!inputEl + ', sendBtn=' + !!sendBtn + ', closeBtn=' + !!closeBtn);
 
     // ===== 认知层级 — localStorage =====
@@ -280,6 +311,51 @@
         });
     }
 
+    // ===== 独立「上传图片」弹窗事件 =====
+    if (imageModalAdd && imageModalInput) {
+        imageModalAdd.addEventListener('click', function () {
+            if (feedbackAttachments.length >= MAX_ATTACH_COUNT) {
+                addError('最多只能添加 3 张图片');
+                return;
+            }
+            imageModalInput.value = '';
+            imageModalInput.click();
+        });
+
+        imageModalInput.addEventListener('change', function () {
+            var files = Array.prototype.slice.call(imageModalInput.files || []);
+            var slots = MAX_ATTACH_COUNT - feedbackAttachments.length;
+            if (files.length > slots) files = files.slice(0, slots);
+
+            var pending = files.map(function (f) {
+                return uploadFeedbackImage(f).then(function (token) {
+                    feedbackAttachments.push({ name: f.name, token: token });
+                    renderModalPreviews();
+                });
+            });
+
+            Promise.all(pending).catch(function (err) {
+                addError(err.message || '图片上传失败');
+            });
+        });
+    }
+
+    if (imageModalDone) {
+        imageModalDone.addEventListener('click', function () {
+            closeImageUploadModal(feedbackAttachments.length > 0);
+        });
+    }
+    if (imageModalSkip) {
+        imageModalSkip.addEventListener('click', function () {
+            closeImageUploadModal(false);
+        });
+    }
+    if (imageModalClose) {
+        imageModalClose.addEventListener('click', function () {
+            closeImageUploadModal(false);
+        });
+    }
+
     function resetFeedbackAttachments() {
         feedbackAttachments = [];
         renderAttachPreviews();
@@ -291,6 +367,49 @@
 
     function hideAttachBar() {
         if (attachBar) attachBar.style.display = 'none';
+    }
+
+    function renderModalPreviews() {
+        if (!imageModalPreviews) return;
+        imageModalPreviews.innerHTML = '';
+        for (var a = 0; a < feedbackAttachments.length; a++) {
+            var item = feedbackAttachments[a];
+            var chip = document.createElement('span');
+            chip.className = 'huihui-attach-chip';
+            chip.title = item.name;
+
+            var name = document.createElement('span');
+            name.className = 'huihui-attach-name';
+            name.textContent = item.name;
+
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'huihui-attach-remove';
+            remove.textContent = '✕';
+            remove.setAttribute('aria-label', '移除图片');
+            (function (idx) {
+                remove.addEventListener('click', function () {
+                    feedbackAttachments.splice(idx, 1);
+                    renderModalPreviews();
+                });
+            })(a);
+
+            chip.appendChild(name);
+            chip.appendChild(remove);
+            imageModalPreviews.appendChild(chip);
+        }
+    }
+
+    function openImageUploadModal() {
+        if (!imageModal) return;
+        renderModalPreviews();
+        imageModal.style.display = 'flex';
+    }
+
+    function closeImageUploadModal(hasImage) {
+        if (!imageModal) return;
+        imageModal.style.display = 'none';
+        sendFeedbackImageSignal(hasImage);
     }
 
     // 监听章节页面 level-selector 变化，同步高亮聊天框按钮
@@ -575,7 +694,32 @@
         inputEl.value = '';
         autoResizeInput();
 
-        // 显示打字指示器
+        // 构造发送消息（含技术标记）
+        var messages = getMessages();
+        if (mirrorIntent) {
+            for (var k = messages.length - 1; k >= 0; k--) {
+                if (messages[k].role === 'user') {
+                    messages[k].content = handleMirrorIntent(mirrorIntent, messages[k].content);
+                    break;
+                }
+            }
+        }
+        if (feedbackIntent) {
+            for (var k = messages.length - 1; k >= 0; k--) {
+                if (messages[k].role === 'user') {
+                    messages[k].content = handleFeedbackIntent(feedbackIntent, messages[k].content);
+                    break;
+                }
+            }
+            // 进入反馈会话模式，记录反馈类型（跨多轮请求传递）
+            feedbackSessionActive = true;
+            currentFeedbackType = feedbackIntent;
+        }
+
+    }
+
+    // ===== 核心发送：调用 API 并渲染 AI 回复 =====
+    function requestChat(messages) {
         isSending = true;
         sendBtn.disabled = true;
         var typingEl = addTypingIndicator();
@@ -588,34 +732,10 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                messages: (function () {
-                    var msgs = getMessages();
-                    if (mirrorIntent) {
-                        // 找到最后一条用户消息，添加镜鉴引导标记
-                        for (var k = msgs.length - 1; k >= 0; k--) {
-                            if (msgs[k].role === 'user') {
-                                msgs[k].content = handleMirrorIntent(mirrorIntent, msgs[k].content);
-                                break;
-                            }
-                        }
-                    }
-                    if (feedbackIntent) {
-                        // 找到最后一条用户消息，添加反馈 SOP 标记
-                        for (var k = msgs.length - 1; k >= 0; k--) {
-                            if (msgs[k].role === 'user') {
-                                msgs[k].content = handleFeedbackIntent(feedbackIntent, msgs[k].content);
-                                break;
-                            }
-                        }
-                        // 进入反馈会话模式，记录反馈类型（跨多轮请求传递）
-                        feedbackSessionActive = true;
-                        currentFeedbackType = feedbackIntent;
-                    }
-                    return msgs;
-                })(),
+                messages: messages,
                 user_id: userId,
                 level: getSavedLevel(),
-                feedback_type: (feedbackIntent || (feedbackSessionActive ? currentFeedbackType : null)) || undefined,
+                feedback_type: (feedbackSessionActive ? currentFeedbackType : null) || undefined,
                 page_url: window.location.href,
                 attachments: feedbackAttachments.map(function (a) { return a.token; })
             }),
@@ -623,13 +743,11 @@
         })
             .then(function (resp) {
                 clearTimeout(timeoutId);
-                // 先用 text() 读取，避免 resp.json() 直接崩溃
                 return resp.text().then(function (text) {
                     var data = null;
                     try {
                         data = text ? JSON.parse(text) : {};
                     } catch (e) {
-                        // 响应体不是有效 JSON
                         if (!resp.ok) {
                             throw new Error('服务器返回异常（' + resp.status + '），请稍后重试。');
                         }
@@ -642,7 +760,6 @@
                 });
             })
             .then(function (data) {
-                // 移除打字指示器
                 removeTypingIndicator(typingEl);
 
                 if (data.choices && data.choices[0] && data.choices[0].message) {
@@ -653,6 +770,11 @@
                         feedbackSessionActive = false;
                         resetFeedbackAttachments();
                         inputEl.placeholder = '继续反馈或聊聊《道德经》…';
+                    }
+
+                    // 图片确认轮：AI 询问是否添加图片，弹出上传窗
+                    if (data._feedbackAskImage) {
+                        openImageUploadModal();
                     }
                 } else if (data.error) {
                     addError(data.error);
@@ -675,6 +797,15 @@
                 isSending = false;
                 sendBtn.disabled = false;
             });
+    }
+
+    // ===== 图片环节结束信号（前端自动继续） =====
+    function sendFeedbackImageSignal(hasImage) {
+        if (isSending) return;
+        var signal = hasImage ? '[FEEDBACK:IMAGE_DONE]' : '[FEEDBACK:NO_IMAGE]';
+        var messages = getMessages();
+        messages.push({ role: 'user', content: signal });
+        requestChat(messages);
     }
 
     // ===== 发送按钮点击 =====
@@ -817,7 +948,7 @@
         var feedbackBar = document.querySelector('.huihui-feedback-bar');
         if (levelBar) levelBar.style.display = 'none';
         if (feedbackBar) feedbackBar.style.display = 'flex';
-        showAttachBar();
+        hideAttachBar();
 
         // 重新启用反馈按钮（可能被之前的点击禁用）
         var fbBtns = document.querySelectorAll('.huihui-feedback-btn');

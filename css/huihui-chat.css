@@ -625,3 +625,149 @@
 .huihui-attach-remove:hover {
     background: rgba(46, 95, 95, 0.30);
 }
+
+/* ============================================================
+   独立「上传图片」弹窗
+   ============================================================ */
+.huihui-image-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.huihui-image-modal-mask {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(43, 59, 59, 0.45);
+}
+
+.huihui-image-modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 360px;
+    max-height: 80vh;
+    overflow: auto;
+    background: #faf8f0;
+    border: 1px solid #2e5f5f;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+}
+
+.huihui-image-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #d4c9a8;
+}
+
+.huihui-image-modal-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #2e5f5f;
+    font-family: var(--hui-font);
+}
+
+.huihui-image-modal-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(46, 95, 95, 0.12);
+    color: #2e5f5f;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.huihui-image-modal-close:hover {
+    background: rgba(46, 95, 95, 0.25);
+}
+
+.huihui-image-modal-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.huihui-image-modal-hint {
+    font-size: 12px;
+    color: #b5aa8f;
+}
+
+.huihui-image-modal-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.huihui-image-modal-add {
+    padding: 6px 14px;
+    border-radius: 14px;
+    border: 1px solid #2e5f5f;
+    background: #f0ede0;
+    color: #2e5f5f;
+    font-size: 13px;
+    font-family: var(--hui-font);
+    cursor: pointer;
+    white-space: nowrap;
+    align-self: flex-start;
+    transition: background 0.2s, color 0.2s;
+}
+
+.huihui-image-modal-add:hover {
+    background: #2e5f5f;
+    color: #faf8f0;
+}
+
+.huihui-image-modal-footer {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid #d4c9a8;
+    justify-content: flex-end;
+}
+
+.huihui-image-modal-skip,
+.huihui-image-modal-done {
+    padding: 7px 18px;
+    border-radius: 14px;
+    border: 1px solid #2e5f5f;
+    font-size: 13px;
+    font-family: var(--hui-font);
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.huihui-image-modal-skip {
+    background: #faf8f0;
+    color: #2e5f5f;
+}
+
+.huihui-image-modal-skip:hover {
+    background: #f0ede0;
+}
+
+.huihui-image-modal-done {
+    background: #2e5f5f;
+    color: #faf8f0;
+}
+
+.huihui-image-modal-done:hover {
+    background: #244c4c;
+}
