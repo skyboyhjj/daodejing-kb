@@ -150,11 +150,17 @@ export async function uploadImageToFeishu(filename, mime, bytes, config) {
         headers: { 'Authorization': 'Bearer ' + token },
         body: form
     });
+    var rawText = await resp.text();
+    console.log('[Feedback][upload] status=' + resp.status + ' body=' + rawText.slice(0, 500));
     if (!resp.ok) {
-        var errText = await resp.text();
-        throw new Error('上传图片失败: ' + resp.status + ' ' + errText);
+        throw new Error('上传图片失败: ' + resp.status + ' ' + rawText);
     }
-    var data = await resp.json();
+    var data;
+    try {
+        data = JSON.parse(rawText);
+    } catch (e) {
+        throw new Error('上传图片响应非 JSON: ' + rawText.slice(0, 200));
+    }
     if (data.code !== 0 || !data.data || !data.data.file_token) {
         throw new Error('上传图片失败: ' + JSON.stringify(data));
     }
