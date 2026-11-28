@@ -46,7 +46,7 @@ export async function getFeishuToken(config) {
 /**
  * 组装与飞书表「反馈记录」一致的字段对象（key 用字段名，value 用 CellValue 结构）
  */
-export function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments) {
+export function buildFeedbackFields(messages, feedbackType, aiContent, userId, pageUrl, attachments, id) {
     var typeMap = { bug: '报错', suggestion: '建议', help: '帮助', general: '其他' };
     var typeLabel = typeMap[feedbackType] || '其他';
 
@@ -70,14 +70,14 @@ export function buildFeedbackFields(messages, feedbackType, aiContent, userId, p
         .trim();
 
     var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    var id = 'FB-' + dateStr + '-' + String(Date.now()).slice(-6);
+    var feedbackId = id || ('FB-' + dateStr + '-' + String(Date.now()).slice(-6));
 
     var attachValues = (attachments || []).map(function (t) {
         return { file_token: t };
     });
 
     return {
-        '反馈ID': id,
+        '反馈ID': feedbackId,
         '反馈类型': typeLabel,
         '反馈内容': content || '(空)',
         '用户ID': userId || 'anonymous',
@@ -87,6 +87,41 @@ export function buildFeedbackFields(messages, feedbackType, aiContent, userId, p
         '状态': '待处理',
         '附件': attachValues
     };
+}
+
+/**
+ * 生成下一条反馈ID：按日期从 001 递增
+ * 通过查询当日已有记录数计算序号，避免时间戳形式的乱序 ID
+ */
+export async function getNextFeedbackId(config) {
+    var dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    var prefix = 'FB-' + dateStr + '-';
+    var token = await getFeishuToken(config);
+    var url = 'https://open.feishu.cn/open-apis/bitable/v1/apps/' + config.baseId
+        + '/tables/' + config.tableId + '/records/search';
+    var resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+            filter: {
+                conjunction: 'and',
+                conditions: [{ field_name: '反馈ID', operator: 'contains', value: [prefix] }]
+            },
+            page_size: 1
+        })
+    });
+    if (!resp.ok) {
+        throw new Error('查询反馈序号失败: ' + resp.status + ' ' + await resp.text());
+    }
+    var data = await resp.json();
+    if (data.code !== 0) {
+        throw new Error('查询反馈序号失败: ' + JSON.stringify(data));
+    }
+    var total = (data.data && data.data.total) || 0;
+    return prefix + String(total + 1).padStart(3, '0');
 }
 
 /**

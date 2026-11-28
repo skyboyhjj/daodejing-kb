@@ -10,7 +10,7 @@
  *   functions/api/chat.js   — 反馈确认时调用 saveFeedback()
  *   api/admin/feedback.js   — 管理后台调用 listFeedback() / updateFeedback()（预留）
  */
-import { buildFeedbackFields, appendFeedbackRecord } from './feishu-bitable.js';
+import { buildFeedbackFields, appendFeedbackRecord, getNextFeedbackId } from './feishu-bitable.js';
 
 /**
  * 保存反馈记录到飞书多维表格
@@ -19,13 +19,21 @@ import { buildFeedbackFields, appendFeedbackRecord } from './feishu-bitable.js';
  * @returns {object} { id, record }
  */
 export async function saveFeedback(ctx) {
+    var id;
+    try {
+        id = await getNextFeedbackId(ctx.config);
+    } catch (e) {
+        console.warn('[Feedback] 获取反馈序号失败，回退时间戳ID:', e.message);
+    }
+
     var fields = buildFeedbackFields(
         ctx.messages,
         ctx.feedbackType,
         ctx.aiContent,
         ctx.userId,
         ctx.pageUrl,
-        ctx.attachments
+        ctx.attachments,
+        id
     );
 
     try {

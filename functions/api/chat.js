@@ -43,6 +43,7 @@ export async function onRequest(context) {
         const body = await request.json();
         const { messages, level, user_id, feedback_type, page_url, attachments } = body;
         const userLevel = level || 'L2';
+        console.log('[Feedback][debug] page_url=', page_url, 'feedback_type=', feedback_type, 'bodyKeys=', Object.keys(body).join(','));
 
         const deepseekResp = await fetch('https://api.deepseek.com/v1/chat/completions', {
             method: 'POST',
