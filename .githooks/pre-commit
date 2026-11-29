@@ -1,0 +1,14 @@
+#!/bin/sh
+# 部署前自动注入资产版本号（git 短 hash）
+# 每次 commit 前运行，将全站 HTML 的 ?v= 更新为当前 git 短 hash，
+# 破除 Cloudflare Pages 对 .js/.css 的 CDN 缓存（尤其 .js 硬性 4 小时）。
+# 永不阻断提交（版本号注入失败仅降级，不影响 commit）。
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+node "$ROOT/scripts/bump-asset-version.js" >/dev/null 2>&1 || true
+
+# 重新暂存脚本修改的 HTML 文件（仅已跟踪的 .html）
+git add -u -- '*.html' 2>/dev/null || true
+
+exit 0
