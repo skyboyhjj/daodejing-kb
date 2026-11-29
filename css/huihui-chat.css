@@ -795,3 +795,9 @@
     background: #f0ede0;
     text-decoration: underline;
 }
+
+/* 帮助模式（help.html）：隐藏 L1-L4 层级按钮。
+   用 !important 覆盖 JS 中 levelBar.style.display 的恢复逻辑。 */
+body[data-huihui-mode="help"] .huihui-level-bar {
+    display: none !important;
+}
