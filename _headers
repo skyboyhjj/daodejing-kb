@@ -4,7 +4,6 @@
 # ── JavaScript 文件：强制 UTF-8 编码（修复乱码问题）──
 /*.js
   Content-Type: application/javascript; charset=utf-8
-  X-Content-Type-Options: nosniff
 
 # ── CSS 文件 ──
 /*.css
