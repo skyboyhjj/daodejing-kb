@@ -5,7 +5,7 @@
 - [huihui-skill.org](https://huihui-skill.org) — Vercel（备用/历史）
 - [aidaode.traesite.cn](https://aidaode.traesite.cn) — traesite FunctionWeb（灰度/先行验证）
 
-核心特色：81 章原文古版竖排展示、五步读解、L1-L4 认知分层、慧惠 AI 聊天、SkillUP 认知成长追踪、亲子时光、用户反馈（含图片上传）。
+核心特色：81 章原文古版竖排展示、五步读解、L1-L4 认知分层、慧惠 AI 聊天、SkillUP 认知成长追踪、亲子时光、用户反馈（含图片上传）、网站使用手册（RAG 帮助）。
 
 ## 关键文件
 | 文件 | 用途 |
@@ -31,6 +31,10 @@
 | `scripts/s2t-known-same.txt` | 同形字（简繁相同）快照 |
 | `js/level-filter.js` | 认知层级（L1-L4）筛选 |
 | `js/search.js` | 全文搜索 |
+| `help.html` | 网站使用手册页（分节手册 + 复用悬浮聊天 RAG 助手） |
+| `css/help.css` | 使用手册页样式 |
+| `data/help-manual.json` | 手册内容数据源（分节 id/title/keywords/body/url，前端渲染 + 后端 RAG 共用） |
+| `api/_shared/help-search.js` | 手册检索（关键词精确匹配 + 字符 bigram 加权评分） |
 | `js/skillup-tracker.js` / `skillup-ui.js` / `skillup-consent.js` | SkillUP 认知成长追踪 |
 | `js/family.js` / `css/family.css` | 亲子时光 |
 | `js/kongmen-map.js` / `css/kongmen-map.css` | 空门地图 |
@@ -75,7 +79,7 @@ vercel --prod
 （另：traesite FunctionWeb 通过 trae-deploy CLI 独立部署，Node20 + `server.js` CommonJS 副本，🌐 aidaode.traesite.cn）
 
 ## API 架构
-- 聊天：`POST /api/chat`（body `{ messages, level, user_id, feedback_type, page_url, attachments }`）→ DeepSeek `deepseek-v4-flash`，L1-L4 分层 System Prompt + 反馈 SOP
+- 聊天：`POST /api/chat`（body `{ messages, level, user_id, feedback_type, page_url, attachments }`）→ DeepSeek `deepseek-v4-flash`，L1-L4 分层 System Prompt + 反馈 SOP；`[HELP:QUERY]` 前缀触发网站使用手册 RAG（检索手册分节注入提示词，返回 `_helpSources` 来源）
 - 亲子对话：`POST /api/family_chat`
 - 亲子进度：`api/family_progress.js`
 - 元数据版本：`functions/api/metadata-version.js`
@@ -135,6 +139,10 @@ vercel --prod
 ### 7. 反馈部署流程固化
 - **实现**：新增 traesite（aidaode.traesite.cn）作为灰度先行验证环境，发布流程改为「traesite 验证通过 → 本地 commit → 用户确认后 git push 同步 hui-skill.org」
 - **状态**：完成
+
+### 8. 网站使用手册（RAG 帮助）
+- **实现**：新增 help.html 使用手册页（10 节手册 + 复用悬浮聊天做 RAG 助手）；手册内容单一数据源 data/help-manual.json，前端渲染与后端 RAG 检索共用；后端检测 [HELP:QUERY] 前缀 → 检索手册分节（关键词 + bigram 加权）→ 注入提示词 → 返回 _helpSources 来源链接；帮助页聊天隐藏 L1-L4（CSS body[data-huihui-mode="help"] + !important），普通消息自动走手册 RAG；「我要帮助」入口跳转 help.html
+- **文件**：`help.html`、`css/help.css`、`data/help-manual.json`、`api/_shared/help-search.js`、`api/_shared/system-prompt.js`、`functions/api/chat.js`、`server.js`、`js/huihui-chat.js`、`css/huihui-chat.css`
 
 ## 待办
 - 【A 生僻字注音】方案（暂不实施，仅记录）：在 `chapters/*.html` 原文中给生僻字 / 多音易错字加拼音（`<ruby>` 标签），只注难字、不全文注音；多音字按王弼本语境定音，有争议者标注「或读 X」不抹掉考据；外挂增强实现（独立 JS/CSS + 注音数据），并纳入 s2t 复查流程。实施前需先起草「注音规约」（范围 / 多音字对照 / 争议处理 / 繁体兼容）。
