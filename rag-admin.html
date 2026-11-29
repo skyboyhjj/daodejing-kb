@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 检索配置管理</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --card: #ffffff;
+    --ink: #3a352f;
+    --muted: #8a8278;
+    --line: #e5e0d6;
+    --accent: #7a8b6f;
+    --accent-ink: #ffffff;
+    --danger: #b0604a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.6;
+  }
+  header {
+    padding: 18px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.ghost { color: var(--muted); }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 24px 60px; }
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 12px 16px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; margin-bottom: 16px;
+  }
+  .toolbar label { color: var(--muted); font-size: 12px; }
+  select, input[type="number"] {
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+    font-size: 13px; background: #fff; color: var(--ink);
+  }
+  section.card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  section.card h2 {
+    font-size: 15px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .hint { color: var(--muted); font-size: 12px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #f0eee8; border: 1px solid var(--line); border-radius: 14px;
+    padding: 3px 10px; font-size: 13px;
+  }
+  .tag .x { cursor: pointer; color: var(--muted); font-weight: 700; }
+  .tag .x:hover { color: var(--danger); }
+  .add-row { display: flex; gap: 8px; align-items: center; }
+  .add-row input { flex: 1; }
+  .syn-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .syn-row input { flex: 1; }
+  .syn-row .arrow { color: var(--muted); }
+  .syn-row .del { cursor: pointer; color: var(--danger); border: none; background: none; font-size: 15px; }
+  .weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .weight-item label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .weight-item input { width: 100%; }
+  pre.preview {
+    background: #2f2c28; color: #e8e4da; border-radius: 8px; padding: 14px;
+    overflow: auto; max-height: 320px; font-size: 12px; line-height: 1.5; margin: 0;
+  }
+  .foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 6px;
+    font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>RAG 检索配置管理</h1>
+    <div class="sub">停用词 · 同义词 · 标题加权 · 领域/语境分层</div>
+  </div>
+  <div>
+    <button class="btn" id="btn-load-file">从文件加载</button>
+    <input type="file" id="file-input" accept=".json" style="display:none">
+    <button class="btn" id="btn-copy">复制 JSON</button>
+    <button class="btn primary" id="btn-export">导出 JSON</button>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <label>领域 Domain</label>
+    <select id="domain-select"></select>
+    <label>语境 Context</label>
+    <select id="context-select"></select>
+    <span class="hint" id="ctx-hint"></span>
+  </div>
+
+  <section class="card">
+    <h2>停用词过滤 <span class="hint">口语化虚词，检索前从问句中剔除</span></h2>
+    <div class="tags" id="stopwords-tags"></div>
+    <div class="add-row">
+      <input type="text" id="stopword-input" placeholder="输入停用词，回车添加">
+      <button class="btn" id="btn-add-stopword">添加</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>同义词扩展 <span class="hint">口语化/近义 → 规范关键词</span></h2>
+    <div id="synonyms-list"></div>
+    <div class="add-row">
+      <input type="text" id="syn-src" placeholder="口语词，如：小孩">
+      <span class="arrow">→</span>
+      <input type="text" id="syn-dst" placeholder="规范词，如：儿童">
+      <button class="btn" id="btn-add-syn">添加</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>标题加权 <span class="hint">各命中类型的得分权重</span></h2>
+    <div class="weights" id="weights-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>JSON 预览</h2>
+    <pre class="preview" id="json-preview"></pre>
+  </section>
+
+  <div class="foot">
+    <button class="btn ghost" id="btn-reset">重置为已保存配置</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var WEIGHT_FIELDS = [
+    { key: 'keywordTitle', label: '关键词命中标题' },
+    { key: 'keywordBody', label: '关键词命中正文' },
+    { key: 'titleExact', label: '标题整句命中' },
+    { key: 'bigramTitle', label: '标题 bigram' },
+    { key: 'bigramBody', label: '正文 bigram' }
+  ];
+
+  var state = { domains: {}, defaultDomain: '' }; // 当前配置（可编辑副本）
+  var savedState = null; // 已保存配置（用于重置）
+  var currentDomain = '';
+  var currentContext = null; // null 表示领域级默认
+
+  var $ = function (id) { return document.getElementById(id); };
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  // ===== 配置读取 =====
+  function getDomain() { return state.domains[currentDomain] || {}; }
+  function getContext() {
+    var d = getDomain();
+    if (currentContext && d.contexts && d.contexts[currentContext]) return d.contexts[currentContext];
+    return null;
+  }
+  // 返回当前编辑层的配置对象（领域级或语境级）
+  function getEditable() {
+    var d = getDomain();
+    if (currentContext) {
+      if (!d.contexts) d.contexts = {};
+      if (!d.contexts[currentContext]) d.contexts[currentContext] = { name: currentContext, stopwords: [], synonyms: {}, weights: {} };
+      return d.contexts[currentContext];
+    }
+    return d;
+  }
+  function ensureArrays() {
+    var e = getEditable();
+    if (!e.stopwords) e.stopwords = [];
+    if (!e.synonyms) e.synonyms = {};
+    if (!e.weights) e.weights = {};
+    return e;
+  }
+
+  // ===== 渲染 =====
+  function renderDomainSelect() {
+    var sel = $('domain-select');
+    sel.innerHTML = '';
+    Object.keys(state.domains || {}).forEach(function (id) {
+      var opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = (state.domains[id].name || id) + ' (' + id + ')';
+      sel.appendChild(opt);
+    });
+    sel.value = currentDomain;
+  }
+  function renderContextSelect() {
+    var sel = $('context-select');
+    sel.innerHTML = '';
+    var d = getDomain();
+    var opts = [['', '默认（领域级）']];
+    Object.keys((d.contexts || {})).forEach(function (id) {
+      opts.push([id, (d.contexts[id].name || id)]);
+    });
+    opts.push(['__new__', '+ 新增语境']);
+    opts.forEach(function (o) {
+      var opt = document.createElement('option');
+      opt.value = o[0];
+      opt.textContent = o[1];
+      sel.appendChild(opt);
+    });
+    sel.value = currentContext === null ? '' : currentContext;
+    $('ctx-hint').textContent = currentContext === null
+      ? '当前编辑领域级默认配置'
+      : '当前编辑语境「' + currentContext + '」的覆盖配置';
+  }
+  function renderStopwords() {
+    var e = ensureArrays();
+    var box = $('stopwords-tags');
+    box.innerHTML = '';
+    e.stopwords.forEach(function (w, i) {
+      var tag = document.createElement('span');
+      tag.className = 'tag';
+      var txt = document.createElement('span'); txt.textContent = w;
+      var x = document.createElement('span'); x.className = 'x'; x.textContent = '×';
+      x.addEventListener('click', function () {
+        e.stopwords.splice(i, 1); renderStopwords(); renderPreview();
+      });
+      tag.appendChild(txt); tag.appendChild(x);
+      box.appendChild(tag);
+    });
+  }
+  function renderSynonyms() {
+    var e = ensureArrays();
+    var box = $('synonyms-list');
+    box.innerHTML = '';
+    Object.keys(e.synonyms).forEach(function (src) {
+      var row = document.createElement('div');
+      row.className = 'syn-row';
+      var inp1 = document.createElement('input'); inp1.value = src;
+      var arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = '→';
+      var inp2 = document.createElement('input'); inp2.value = e.synonyms[src];
+      var del = document.createElement('button'); del.className = 'del'; del.textContent = '×';
+      inp1.addEventListener('change', function () {
+        var nv = inp1.value.trim();
+        if (nv && nv !== src) { delete e.synonyms[src]; e.synonyms[nv] = inp2.value.trim(); renderSynonyms(); renderPreview(); }
+      });
+      inp2.addEventListener('change', function () {
+        e.synonyms[inp1.value.trim()] = inp2.value.trim(); renderPreview();
+      });
+      del.addEventListener('click', function () {
+        delete e.synonyms[inp1.value.trim()]; renderSynonyms(); renderPreview();
+      });
+      row.appendChild(inp1); row.appendChild(arrow); row.appendChild(inp2); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+  function renderWeights() {
+    var e = ensureArrays();
+    var grid = $('weights-grid');
+    grid.innerHTML = '';
+    WEIGHT_FIELDS.forEach(function (f) {
+      var item = document.createElement('div');
+      item.className = 'weight-item';
+      var label = document.createElement('label'); label.textContent = f.label;
+      var input = document.createElement('input');
+      input.type = 'number'; input.value = (e.weights[f.key] !== undefined ? e.weights[f.key] : '');
+      input.step = '1';
+      input.addEventListener('change', function () {
+        var v = parseInt(input.value, 10);
+        e.weights[f.key] = isNaN(v) ? 0 : v;
+        renderPreview();
+      });
+      item.appendChild(label); item.appendChild(input);
+      grid.appendChild(item);
+    });
+  }
+  function renderPreview() {
+    $('json-preview').textContent = JSON.stringify(state, null, 2);
+  }
+  function renderAll() {
+    renderDomainSelect(); renderContextSelect(); renderStopwords(); renderSynonyms(); renderWeights(); renderPreview();
+  }
+
+  // ===== 事件 =====
+  $('domain-select').addEventListener('change', function () {
+    currentDomain = this.value; currentContext = null; renderAll();
+  });
+  $('context-select').addEventListener('change', function () {
+    var v = this.value;
+    if (v === '__new__') {
+      var id = prompt('新语境 ID（英文/拼音，如 child）：');
+      if (id && id.trim()) {
+        id = id.trim();
+        var d = getDomain();
+        if (!d.contexts) d.contexts = {};
+        d.contexts[id] = { name: id, stopwords: [], synonyms: {}, weights: {} };
+        currentContext = id;
+      }
+      renderAll();
+      return;
+    }
+    currentContext = v === '' ? null : v;
+    renderAll();
+  });
+
+  function addStopword() {
+    var inp = $('stopword-input');
+    var v = inp.value.trim();
+    if (!v) return;
+    var e = ensureArrays();
+    if (e.stopwords.indexOf(v) === -1) e.stopwords.push(v);
+    inp.value = '';
+    renderStopwords(); renderPreview();
+  }
+  $('btn-add-stopword').addEventListener('click', addStopword);
+  $('stopword-input').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addStopword(); } });
+
+  $('btn-add-syn').addEventListener('click', function () {
+    var src = $('syn-src').value.trim();
+    var dst = $('syn-dst').value.trim();
+    if (!src || !dst) { toast('请同时填写口语词与规范词'); return; }
+    var e = ensureArrays();
+    e.synonyms[src] = dst;
+    $('syn-src').value = ''; $('syn-dst').value = '';
+    renderSynonyms(); renderPreview();
+  });
+
+  $('btn-export').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rag-config.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('已导出 rag-config.json');
+  });
+
+  $('btn-copy').addEventListener('click', function () {
+    var text = JSON.stringify(state, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('已复制 JSON 到剪贴板'); });
+    } else {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      toast('已复制 JSON 到剪贴板');
+    }
+  });
+
+  $('btn-reset').addEventListener('click', function () {
+    state = JSON.parse(JSON.stringify(savedState));
+    renderAll(); toast('已重置');
+  });
+
+  $('btn-load-file').addEventListener('click', function () { $('file-input').click(); });
+  $('file-input').addEventListener('change', function () {
+    var f = this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(reader.result);
+        if (!obj.domains) { toast('JSON 缺少 domains 字段'); return; }
+        state = obj; savedState = JSON.parse(JSON.stringify(obj));
+        currentDomain = obj.defaultDomain || Object.keys(obj.domains)[0];
+        currentContext = null;
+        renderAll(); toast('已加载配置');
+      } catch (e) { toast('JSON 解析失败'); }
+    };
+    reader.readAsText(f);
+  });
+
+  // ===== 初始化：从同源加载 data/rag-config.json =====
+  function init() {
+    fetch('data/rag-config.json').then(function (r) { return r.json(); }).then(function (obj) {
+      state = obj; savedState = JSON.parse(JSON.stringify(obj));
+      currentDomain = obj.defaultDomain || Object.keys(obj.domains || {})[0];
+      currentContext = null;
+      renderAll();
+    }).catch(function () {
+      // 本地直接打开（file://）时 fetch 会失败，给一个空骨架
+      state = { version: 1, defaultDomain: 'site-help', domains: { 'site-help': { name: '网站使用手册', stopwords: [], synonyms: {}, weights: {}, contexts: {} } } };
+      savedState = JSON.parse(JSON.stringify(state));
+      currentDomain = 'site-help'; currentContext = null;
+      renderAll();
+      toast('未找到 data/rag-config.json，可「从文件加载」');
+    });
+  }
+  init();
+})();
+</script>
+</body>
+</html>

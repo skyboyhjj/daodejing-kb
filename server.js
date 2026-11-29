@@ -351,44 +351,44 @@ function loadHelpManual() {
     return _helpManual;
 }
 
-// ===== 停用词（口语化虚词/语气词，匹配前剔除，降低长句噪声）=====
-var HELP_STOPWORDS = [
-    '我们', '你们', '他们', '她们', '它们',
-    '怎么', '怎样', '怎么样', '如何', '什么', '为什么', '为啥', '知道',
-    '请问', '麻烦', '帮忙', '谢谢', '你好',
-    '想要', '可以', '能够', '应该', '需要', '希望', '打算',
-    '一下', '给我', '告诉', '变成',
-    '这个', '那个', '这些', '那些', '关于', '还有', '以及',
-    '我', '你', '他', '她', '它',
-    '的', '了', '吗', '呢', '啊', '吧', '呀', '哦', '嗯', '嘛', '咯',
-    '是', '有', '在', '和', '与', '或', '就', '都', '还', '很', '太', '这', '那', '个',
-    '想', '要', '能', '会'
-];
+// ===== RAG 检索配置（外部化到 data/rag-config.json，支持领域 + 语境）=====
+var HELP_DEFAULT_WEIGHTS = { keywordTitle: 12, keywordBody: 8, titleExact: 20, bigramTitle: 3, bigramBody: 1 };
 
-var HELP_STOPWORDS_SORTED = HELP_STOPWORDS.slice().sort(function (a, b) { return b.length - a.length; });
+function loadRagConfig() {
+    try {
+        return require('./data/rag-config.json');
+    } catch (e) {
+        return null;
+    }
+}
 
-// ===== 同义词（口语化/近义 → 规范关键词，规范词见 help-manual.json 各节 keywords）=====
-var HELP_SYNONYM_MAP = {
-    '搜': '搜索', '查': '搜索', '检索': '搜索', '查找': '搜索',
-    '难度': '层级', '深度': '层级', '档': '层级', '档位': '层级',
-    '小孩': '儿童', '娃': '儿童', '宝贝': '儿童', '孩子': '儿童', '小朋友': '儿童',
-    '提问': '聊天', '对话': '聊天', '请教': '聊天', '问答': '聊天',
-    '出错': '报错', '出问题': '报错', '坏了': '报错', '故障': '报错', '不能用': '报错',
-    '意见': '建议',
-    '进步': '成长', '升级': '成长', '阶段': '成长',
-    '换': '切换', '改': '切换', '变换': '切换', '更换': '切换',
-    '用': '使用', '操作': '使用', '怎么用': '使用', '用法': '使用',
-    '解读': '读解', '释义': '读解', '读法': '读解'
-};
+function resolveRagConfig(domainId, contextId) {
+    var ragConfig = loadRagConfig();
+    var domains = (ragConfig && ragConfig.domains) || {};
+    var domain = domains[domainId || (ragConfig && ragConfig.defaultDomain)] || {};
+    var cfg = {
+        stopwords: (domain.stopwords || []).slice(),
+        synonyms: Object.assign({}, domain.synonyms || {}),
+        weights: Object.assign({}, HELP_DEFAULT_WEIGHTS, domain.weights || {})
+    };
+    if (contextId && domain.contexts && domain.contexts[contextId]) {
+        var ctx = domain.contexts[contextId];
+        if (ctx.stopwords) cfg.stopwords = ctx.stopwords.slice();
+        if (ctx.synonyms) cfg.synonyms = Object.assign({}, cfg.synonyms, ctx.synonyms);
+        if (ctx.weights) cfg.weights = Object.assign({}, cfg.weights, ctx.weights);
+    }
+    return cfg;
+}
 
 function normalizeHelp(text) {
     return String(text || '').replace(/[\s，。！？、,.!?：:；;（）()【】\[\]""'']/g, '').toLowerCase();
 }
 
-function removeHelpStopwords(text) {
+function removeHelpStopwords(text, stopwords) {
     var s = normalizeHelp(text);
-    for (var i = 0; i < HELP_STOPWORDS_SORTED.length; i++) {
-        s = s.split(HELP_STOPWORDS_SORTED[i]).join('');
+    var sorted = stopwords.slice().sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < sorted.length; i++) {
+        s = s.split(sorted[i]).join('');
     }
     return s;
 }
@@ -400,11 +400,11 @@ function helpBigrams(text) {
     return out;
 }
 
-function expandHelpKeyword(keyword) {
+function expandHelpKeyword(keyword, synonyms) {
     var norm = normalizeHelp(keyword);
     var variants = [norm];
-    for (var colloquial in HELP_SYNONYM_MAP) {
-        if (normalizeHelp(HELP_SYNONYM_MAP[colloquial]) === norm) {
+    for (var colloquial in synonyms) {
+        if (normalizeHelp(synonyms[colloquial]) === norm) {
             var v = normalizeHelp(colloquial);
             if (variants.indexOf(v) === -1) variants.push(v);
         }
@@ -412,39 +412,41 @@ function expandHelpKeyword(keyword) {
     return variants;
 }
 
-function scoreHelpSection(section, qClean, qBigrams) {
+function scoreHelpSection(section, qClean, qBigrams, cfg) {
+    var W = cfg.weights;
     var score = 0;
     var title = normalizeHelp(section.title);
     var body = normalizeHelp(section.body);
     var keywords = (section.keywords || []);
     for (var i = 0; i < keywords.length; i++) {
-        var variants = expandHelpKeyword(keywords[i]);
+        var variants = expandHelpKeyword(keywords[i], cfg.synonyms);
         var matched = false;
         for (var v = 0; v < variants.length; v++) {
             if (variants[v] && qClean.indexOf(variants[v]) !== -1) { matched = true; break; }
         }
         if (matched) {
-            if (title.indexOf(normalizeHelp(keywords[i])) !== -1) score += 12;
-            else score += 8;
+            if (title.indexOf(normalizeHelp(keywords[i])) !== -1) score += W.keywordTitle;
+            else score += W.keywordBody;
         }
     }
-    if (title && qClean.indexOf(title) !== -1) score += 20;
+    if (title && qClean.indexOf(title) !== -1) score += W.titleExact;
     for (var j = 0; j < qBigrams.length; j++) {
-        if (title.indexOf(qBigrams[j]) !== -1) score += 3;
-        else if (body.indexOf(qBigrams[j]) !== -1) score += 1;
+        if (title.indexOf(qBigrams[j]) !== -1) score += W.bigramTitle;
+        else if (body.indexOf(qBigrams[j]) !== -1) score += W.bigramBody;
     }
     return score;
 }
 
-function helpSearchManual(query, limit) {
-    var qClean = removeHelpStopwords(query);
+function helpSearchManual(query, limit, domainId, contextId) {
+    var cfg = resolveRagConfig(domainId, contextId);
+    var qClean = removeHelpStopwords(query, cfg.stopwords);
     var qBigrams = helpBigrams(qClean);
     var sections = (loadHelpManual().sections) || [];
     limit = limit || 3;
     var scored = [];
     for (var i = 0; i < sections.length; i++) {
         var s = sections[i];
-        var sc = scoreHelpSection(s, qClean, qBigrams);
+        var sc = scoreHelpSection(s, qClean, qBigrams, cfg);
         if (sc > 0) scored.push({ id: s.id, title: s.title, body: s.body, url: s.url || '', score: sc });
     }
     scored.sort(function (a, b) { return b.score - a.score; });
