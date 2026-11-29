@@ -9,6 +9,7 @@
         "validate:fix": "node scripts/validate.js --fix",
         "validate:docs": "node scripts/validate-docs.js",
         "version": "node scripts/version-manifest.js",
+        "bump:version": "node scripts/bump-asset-version.js",
         "report": "node scripts/report.js",
         "pipeline": "node scripts/batch-runner.js",
         "build:public-metadata": "node scripts/build-public-metadata.js",
