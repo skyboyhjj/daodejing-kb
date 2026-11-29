@@ -110,6 +110,13 @@
     var imageModalClose = document.querySelector('.huihui-image-modal-close');
     console.log('[HuihuiChat] DOM 引用获取: chatBtn=' + !!chatBtn + ', panel=' + !!chatPanel + ', messagesEl=' + !!messagesEl + ', inputEl=' + !!inputEl + ', sendBtn=' + !!sendBtn + ', closeBtn=' + !!closeBtn);
 
+    // ===== 帮助模式（help.html 使用手册页：仅手册帮助，隐藏 L1-L4）=====
+    var isHelpMode = (document.body && document.body.getAttribute('data-huihui-mode') === 'help');
+    if (isHelpMode) {
+        var helpLevelBar = document.querySelector('.huihui-level-bar');
+        if (helpLevelBar) helpLevelBar.style.display = 'none';
+    }
+
     // ===== 认知层级 — localStorage =====
     function getSavedLevel() {
         return localStorage.getItem('huihui_taoism_level') || 'L2';
@@ -761,6 +768,16 @@
             // 进入反馈会话模式，记录反馈类型（跨多轮请求传递）
             feedbackSessionActive = true;
             currentFeedbackType = feedbackIntent;
+        }
+
+        // 帮助模式：非镜鉴/反馈的普通消息走网站使用手册 RAG
+        if (isHelpMode && !mirrorIntent && !feedbackIntent) {
+            for (var h = messages.length - 1; h >= 0; h--) {
+                if (messages[h].role === 'user') {
+                    messages[h].content = '[HELP:QUERY] ' + messages[h].content;
+                    break;
+                }
+            }
         }
 
         requestChat(messages);
