@@ -1,0 +1,163 @@
+/* 网站使用手册页样式 — 水墨道风（墨绿 #2e5f5f / 淡金 #d4c9a8 / 宣纸 #faf8f0） */
+
+.help-header {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 32px 20px 12px;
+}
+
+.help-back {
+  display: inline-block;
+  color: #4a8a5e;
+  text-decoration: none;
+  font-size: 0.92em;
+  margin-bottom: 16px;
+}
+
+.help-back:hover {
+  text-decoration: underline;
+}
+
+.help-header h1 {
+  margin: 0 0 8px;
+  font-size: 1.9em;
+  color: #2e5f5f;
+  letter-spacing: 2px;
+}
+
+.help-sub {
+  margin: 0;
+  color: #6b7a6b;
+  font-size: 0.98em;
+}
+
+.help-main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 8px 20px 40px;
+}
+
+.help-section-title {
+  color: #2e5f5f;
+  font-size: 1.15em;
+  margin: 28px 0 14px;
+  letter-spacing: 1px;
+}
+
+.help-sections {
+  display: block;
+}
+
+.help-card {
+  background: #faf8f0;
+  border: 1px solid #e3dcc8;
+  border-left: 3px solid #d4c9a8;
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.help-card-title {
+  margin: 0 0 6px;
+  font-size: 1.05em;
+  color: #2e5f5f;
+}
+
+.help-card-body {
+  margin: 0;
+  font-size: 0.95em;
+  line-height: 1.7;
+  color: #4a4a42;
+}
+
+.help-error {
+  color: #a0522d;
+  font-size: 0.95em;
+}
+
+/* ── RAG 助手 ── */
+.help-assistant {
+  margin-top: 8px;
+}
+
+.help-assistant-hint {
+  margin: 0 0 12px;
+  color: #6b7a6b;
+  font-size: 0.95em;
+}
+
+.help-ask-row {
+  display: flex;
+  gap: 8px;
+}
+
+.help-ask-row input {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 0.95em;
+  border: 1px solid #d4c9a8;
+  border-radius: 6px;
+  background: #fff;
+  color: #333;
+}
+
+.help-ask-row input:focus {
+  outline: none;
+  border-color: #4a8a5e;
+}
+
+.help-ask-row button {
+  padding: 10px 20px;
+  font-size: 0.95em;
+  border: 1px solid #2e5f5f;
+  border-radius: 6px;
+  background: #2e5f5f;
+  color: #faf8f0;
+  cursor: pointer;
+}
+
+.help-ask-row button:hover {
+  background: #3f7373;
+}
+
+.help-answer {
+  margin-top: 14px;
+  background: #faf8f0;
+  border: 1px solid #e3dcc8;
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+.help-answer-text {
+  font-size: 0.95em;
+  line-height: 1.7;
+  color: #4a4a42;
+  white-space: pre-wrap;
+}
+
+.help-answer-sources {
+  margin-top: 12px;
+  border-top: 1px dashed #e3dcc8;
+  padding-top: 10px;
+}
+
+.help-source-link {
+  display: inline-block;
+  margin-right: 14px;
+  color: #4a8a5e;
+  font-size: 0.9em;
+  text-decoration: none;
+}
+
+.help-source-link:hover {
+  text-decoration: underline;
+}
+
+.help-footer {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 20px;
+  text-align: center;
+  color: #888;
+  font-size: 0.88em;
+}

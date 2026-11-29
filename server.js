@@ -337,6 +337,63 @@ function buildSystemPrompt(level) {
     return SYSTEM_PROMPT + '\n\n' + guidance;
 }
 
+// ===== 网站使用手册检索（RAG）=====
+// 规范定义在 api/_shared/help-search.js（ESM），此处为本地开发 CommonJS 副本
+var _helpManual = null;
+function loadHelpManual() {
+    if (_helpManual) return _helpManual;
+    try {
+        _helpManual = require('./data/help-manual.json');
+    } catch (e) {
+        console.error('[HelpSearch] 加载 help-manual.json 失败:', e.message);
+        _helpManual = { sections: [] };
+    }
+    return _helpManual;
+}
+
+function normalizeHelp(text) {
+    return String(text || '').replace(/[\s，。！？、,.!?：:；;（）()【】\[\]""'']/g, '').toLowerCase();
+}
+
+function helpBigrams(text) {
+    var s = normalizeHelp(text);
+    var out = [];
+    for (var i = 0; i < s.length - 1; i++) out.push(s.substring(i, i + 2));
+    return out;
+}
+
+function scoreHelpSection(section, qNorm, qBigrams) {
+    var score = 0;
+    var title = normalizeHelp(section.title);
+    var body = normalizeHelp(section.body);
+    var keywords = (section.keywords || []);
+    for (var i = 0; i < keywords.length; i++) {
+        var kw = normalizeHelp(keywords[i]);
+        if (kw && qNorm.indexOf(kw) !== -1) score += 10;
+    }
+    if (title && qNorm.indexOf(title) !== -1) score += 15;
+    for (var j = 0; j < qBigrams.length; j++) {
+        if (title.indexOf(qBigrams[j]) !== -1) score += 4;
+        else if (body.indexOf(qBigrams[j]) !== -1) score += 1;
+    }
+    return score;
+}
+
+function helpSearchManual(query, limit) {
+    var qNorm = normalizeHelp(query);
+    var qBigrams = helpBigrams(query);
+    var sections = (loadHelpManual().sections) || [];
+    limit = limit || 3;
+    var scored = [];
+    for (var i = 0; i < sections.length; i++) {
+        var s = sections[i];
+        var sc = scoreHelpSection(s, qNorm, qBigrams);
+        if (sc > 0) scored.push({ id: s.id, title: s.title, body: s.body, url: s.url || '', score: sc });
+    }
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.slice(0, limit);
+}
+
 // ===== 亲子对话元数据库 =====
 var _familyMetadata = null;
 function loadFamilyMetadata() {
@@ -572,6 +629,24 @@ function handleChatAPI(req, res) {
             var pageUrl = body.page_url || '';
             var attachments = body.attachments || [];
 
+            // ===== 网站使用帮助（RAG 检索增强）=====
+            var helpQuery = null;
+            var helpSources = [];
+            var systemPrompt = buildSystemPrompt(level);
+            if (messages.length) {
+                var lastMsg = messages[messages.length - 1];
+                if (lastMsg.role === 'user' && lastMsg.content && lastMsg.content.indexOf('[HELP:QUERY]') !== -1) {
+                    helpQuery = lastMsg.content.replace(/^\[HELP:QUERY\]\s*/, '');
+                    helpSources = helpSearchManual(helpQuery, 3);
+                    if (helpSources.length) {
+                        var manualBlock = helpSources.map(function (s, i) {
+                            return '[' + (i + 1) + '] 「' + s.title + '」：' + s.body;
+                        }).join('\n');
+                        systemPrompt = systemPrompt + '\n\n【网站使用手册检索结果】\n' + manualBlock;
+                    }
+                }
+            }
+
             fetch('https://api.deepseek.com/v1/chat/completions', {
                 method: 'POST',
                 headers: {
@@ -581,7 +656,7 @@ function handleChatAPI(req, res) {
                 body: JSON.stringify({
                     model: 'deepseek-v4-flash',
                     messages: [
-                        { role: 'system', content: buildSystemPrompt(level) },
+                        { role: 'system', content: systemPrompt },
                     ].concat(messages),
                     temperature: 0.7,
                     max_tokens: 800
@@ -653,6 +728,11 @@ function handleChatAPI(req, res) {
                             .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
                             .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
                             .trim();
+                    }
+
+                    // 网站使用帮助：附带检索到的来源分节，供前端渲染可点击链接
+                    if (helpQuery) {
+                        data._helpSources = helpSources.map(function (s) { return { title: s.title, url: s.url }; });
                     }
 
                     res.writeHead(200, {

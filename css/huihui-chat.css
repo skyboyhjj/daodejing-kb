@@ -771,3 +771,27 @@
 .huihui-image-modal-done:hover {
     background: #244c4c;
 }
+
+/* ----- 网站使用帮助：来源链接（RAG 回答附带） ----- */
+.hui-help-sources {
+    margin: -2px 0 10px 42px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.hui-help-source-link {
+    display: inline-block;
+    font-size: 0.82em;
+    color: #4a8a5e;
+    text-decoration: none;
+    padding: 3px 10px;
+    border: 1px solid #d4c9a8;
+    border-radius: 12px;
+    background: #faf8f0;
+}
+
+.hui-help-source-link:hover {
+    background: #f0ede0;
+    text-decoration: underline;
+}

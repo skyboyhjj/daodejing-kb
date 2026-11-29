@@ -6,6 +6,7 @@
 import { buildSystemPrompt } from '../../api/_shared/system-prompt.js';
 import { sendFeedbackEmail, buildFeedbackEmailBody } from '../../api/_shared/feedback-email.js';
 import { saveFeedback } from '../../api/_shared/feedback-store.js';
+import { searchHelpManual } from '../../api/_shared/help-search.js';
 
 export async function onRequest(context) {
     const { request, env } = context;
@@ -45,6 +46,25 @@ export async function onRequest(context) {
         const userLevel = level || 'L2';
         console.log('[Feedback][debug] page_url=', page_url, 'feedback_type=', feedback_type, 'bodyKeys=', Object.keys(body).join(','));
 
+        // ===== 网站使用帮助（RAG 检索增强）=====
+        // 检测最后一条用户消息是否以 [HELP:QUERY] 开头，若是则检索手册并注入提示词
+        var helpQuery = null;
+        var helpSources = [];
+        var systemPrompt = buildSystemPrompt(userLevel);
+        if (messages && messages.length) {
+            var lastMsg = messages[messages.length - 1];
+            if (lastMsg.role === 'user' && lastMsg.content && lastMsg.content.indexOf('[HELP:QUERY]') !== -1) {
+                helpQuery = lastMsg.content.replace(/^\[HELP:QUERY\]\s*/, '');
+                helpSources = searchHelpManual(helpQuery, 3);
+                if (helpSources.length) {
+                    var manualBlock = helpSources.map(function (s, i) {
+                        return '[' + (i + 1) + '] 「' + s.title + '」：' + s.body;
+                    }).join('\n');
+                    systemPrompt = systemPrompt + '\n\n【网站使用手册检索结果】\n' + manualBlock;
+                }
+            }
+        }
+
         const deepseekResp = await fetch('https://api.deepseek.com/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -54,7 +74,7 @@ export async function onRequest(context) {
             body: JSON.stringify({
                 model: 'deepseek-v4-flash',
                 messages: [
-                    { role: 'system', content: buildSystemPrompt(userLevel) },
+                    { role: 'system', content: systemPrompt },
                     ...(messages || [])
                 ],
                 temperature: 0.7,
@@ -142,6 +162,11 @@ export async function onRequest(context) {
                 .replace(/\[FEEDBACK:[^\]]*\]\s*/gi, '')
                 .replace(/\[MIRROR:[^\]]*\]\s*/gi, '')
                 .trim();
+        }
+
+        // 网站使用帮助：附带检索到的来源分节，供前端渲染可点击链接
+        if (helpQuery) {
+            data._helpSources = helpSources.map(function (s) { return { title: s.title, url: s.url }; });
         }
 
         return new Response(JSON.stringify(data), {

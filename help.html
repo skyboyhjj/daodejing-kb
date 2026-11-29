@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网站使用手册 · 道德经亲子体验营</title>
+<meta name="description" content="道德经亲子体验营网站使用手册：搜索、认知层级、竖排切换、核心概念、慧惠聊天、反馈等功能的用法说明。">
+<link rel="stylesheet" href="css/daodejing-styles.css">
+<link rel="stylesheet" href="css/help.css">
+</head>
+<body>
+<header class="help-header">
+  <a href="index.html" class="help-back">← 返回首页</a>
+  <h1>网站使用手册</h1>
+  <p class="help-sub">遇到问题，先看手册；也可以直接问慧惠。</p>
+</header>
+
+<main class="help-main">
+  <section class="help-manual">
+    <h2 class="help-section-title">使用说明</h2>
+    <div id="manual-sections" class="help-sections"></div>
+  </section>
+
+  <section class="help-assistant">
+    <h2 class="help-section-title">问问慧惠</h2>
+    <p class="help-assistant-hint">输入你的问题，慧惠会结合本手册为你解答。</p>
+    <div class="help-ask-row">
+      <input id="help-ask-input" type="text" placeholder="例如：怎么搜索内容？" autocomplete="off">
+      <button id="help-ask-btn" type="button">提问</button>
+    </div>
+    <div id="help-answer" class="help-answer" style="display:none">
+      <div id="help-answer-text" class="help-answer-text"></div>
+      <div id="help-answer-sources" class="help-answer-sources"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer help-footer">
+  道德经亲子体验营 · 网站使用手册
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ── 渲染手册分节 ──
+  var sectionsEl = document.getElementById('manual-sections');
+  fetch('data/help-manual.json')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (manual) {
+      var sections = manual.sections || [];
+      var html = '';
+      for (var i = 0; i < sections.length; i++) {
+        var s = sections[i];
+        html += '<article class="help-card" id="sec-' + escapeHtml(s.id) + '">'
+          + '<h3 class="help-card-title">' + (i + 1) + '. ' + escapeHtml(s.title) + '</h3>'
+          + '<p class="help-card-body">' + escapeHtml(s.body) + '</p>'
+          + '</article>';
+      }
+      sectionsEl.innerHTML = html;
+    })
+    .catch(function (e) {
+      sectionsEl.innerHTML = '<p class="help-error">手册加载失败：' + escapeHtml(e.message) + '</p>';
+    });
+
+  // ── RAG 助手 ──
+  var askInput = document.getElementById('help-ask-input');
+  var askBtn = document.getElementById('help-ask-btn');
+  var answerBox = document.getElementById('help-answer');
+  var answerText = document.getElementById('help-answer-text');
+  var answerSources = document.getElementById('help-answer-sources');
+
+  function ask() {
+    var q = askInput.value.trim();
+    if (!q) return;
+    answerBox.style.display = 'block';
+    answerText.textContent = '慧惠正在思考…';
+    answerSources.innerHTML = '';
+
+    var userId = null;
+    try { userId = localStorage.getItem('huihui_uid'); } catch (e) { }
+
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: '[HELP:QUERY] ' + q }],
+        level: 'L2',
+        user_id: userId || 'help_guest',
+        page_url: window.location.href,
+        attachments: []
+      })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var content = (data.choices && data.choices[0] && data.choices[0].message)
+          ? data.choices[0].message.content
+          : (data.error || '没有返回内容。');
+        answerText.textContent = content;
+
+        var sources = data._helpSources || [];
+        if (sources.length) {
+          var srcHtml = '';
+          for (var i = 0; i < sources.length; i++) {
+            srcHtml += '<a class="help-source-link" href="' + escapeHtml(sources[i].url) + '">'
+              + '查看「' + escapeHtml(sources[i].title) + '」</a>';
+          }
+          answerSources.innerHTML = srcHtml;
+        }
+      })
+      .catch(function () {
+        answerText.textContent = '抱歉，暂时无法连接慧惠，请稍后再试。';
+      });
+  }
+
+  askBtn.addEventListener('click', ask);
+  askInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') ask();
+  });
+})();
+</script>
+</body>
+</html>

@@ -199,6 +199,12 @@
             var fbType = this.getAttribute('data-fb-type');
             if (!fbType || isSending) return;
 
+            // 「我要帮助」跳转到网站使用手册页（help.html，内置 RAG 助手）
+            if (fbType === 'help') {
+                window.location.href = '/help.html';
+                return;
+            }
+
             // 发送反馈消息（通过 sendMessage 检测意图）
             inputEl.value = this.textContent.trim();
             sendMessage();
@@ -807,6 +813,11 @@
                 if (data.choices && data.choices[0] && data.choices[0].message) {
                     addMessage('ai', data.choices[0].message.content);
 
+                    // 网站使用帮助：渲染检索到的来源链接
+                    if (data._helpSources && data._helpSources.length) {
+                        addHelpSources(data._helpSources);
+                    }
+
                     // 反馈会话：检测确认标记，仅重置会话标志（保持反馈界面）
                     if (data._feedbackConfirmed && feedbackSessionActive) {
                         feedbackSessionActive = false;
@@ -896,6 +907,24 @@
         errDiv.className = 'hui-error';
         errDiv.textContent = text;
         messagesEl.appendChild(errDiv);
+        scrollToBottom();
+    }
+
+    /** 添加网站使用手册来源链接（RAG 帮助回答附带） */
+    function addHelpSources(sources) {
+        if (!sources || !sources.length) return;
+        var srcDiv = document.createElement('div');
+        srcDiv.className = 'hui-help-sources';
+        for (var i = 0; i < sources.length; i++) {
+            var a = document.createElement('a');
+            a.className = 'hui-help-source-link';
+            a.href = sources[i].url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = '查看「' + sources[i].title + '」';
+            srcDiv.appendChild(a);
+        }
+        messagesEl.appendChild(srcDiv);
         scrollToBottom();
     }
 
