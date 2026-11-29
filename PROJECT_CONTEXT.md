@@ -3,8 +3,9 @@
 **道德经亲子体验营知识库（daodejing-kb）** — 面向亲子共读《道德经》的静态知识站，内置「慧惠」AI 分层解读聊天组件。
 - [hui-skill.org](https://hui-skill.org) — Cloudflare Pages（主入口）
 - [huihui-skill.org](https://huihui-skill.org) — Vercel（备用/历史）
+- [aidaode.traesite.cn](https://aidaode.traesite.cn) — traesite FunctionWeb（灰度/先行验证）
 
-核心特色：81 章原文古版竖排展示、五步读解、L1-L4 认知分层、慧惠 AI 聊天、SkillUP 认知成长追踪、亲子时光。
+核心特色：81 章原文古版竖排展示、五步读解、L1-L4 认知分层、慧惠 AI 聊天、SkillUP 认知成长追踪、亲子时光、用户反馈（含图片上传）。
 
 ## 关键文件
 | 文件 | 用途 |
@@ -19,6 +20,10 @@
 | `api/family_chat.js` / `functions/api/family_chat.js` | 亲子对话（DeepSeek 代理） |
 | `api/family_progress.js` | 亲子进度 |
 | `functions/api/metadata-version.js` | 元数据版本 |
+| `api/_shared/system-prompt.js` | 慧惠 System Prompt 规范定义（唯一来源，Vercel/Cloudflare/本地共用） |
+| `api/_shared/feishu-bitable.js` | 飞书多维表格写入（反馈数据落库） |
+| `api/_shared/task-manager.js` | 后台任务系统 |
+| `api/_shared/metadata-store.js` | 元数据 CRUD 规范定义 |
 | `js/original-vintage.js` | 古版竖排外挂（竖排⇄横排切换，运行时简→繁） |
 | `css/original-vintage.css` | 古版竖排样式 |
 | `js/s2t-data.js` | 简繁映射数据（**自动生成，勿手改**） |
@@ -36,10 +41,10 @@
 | `scripts/` | 自动化运维工具链（见 package.json scripts） |
 
 ## 部署命令
-### Vercel（huihui-skill.org，备用/灰度先行）
+### traesite（aidaode.traesite.cn，灰度/先行验证）
 ```bash
-cd daodejing-kb
-vercel --prod
+# FunctionWeb 部署：准备临时 source 目录（build.sh/run.sh + execution-config.json，排除 node_modules/.env）
+# trae-deploy CLI：deployments create --site-id 37m6e5vxnkn7bjgcfjr --type function-web
 ```
 ### Cloudflare Pages（hui-skill.org，主入口）
 ```bash
@@ -47,10 +52,15 @@ git push   # 触发 Cloudflare Pages 自动部署
 # 或手动：
 npx wrangler pages deploy .
 ```
-分级发布流程：**Vercel 先行灰度验证 → 稳定后同步 Cloudflare Pages 生产入口**。
+### Vercel（huihui-skill.org，备用/历史）
+```bash
+cd daodejing-kb
+vercel --prod
+```
+分级发布流程：**traesite 先行验证 → 稳定后同步 hui-skill.org（Cloudflare）**；提交 GitHub 前须确认 traesite 验证通过，本地 commit 可自行执行，git push 须经用户确认。
 
 ## 站点架构
-双平台共用同一套代码，`API_URL = '/api/chat'` 相对路径两端自动适配：
+三平台共用同一套前端代码，`API_URL = '/api/chat'` 相对路径自动适配；后端分两条实现路径（Cloudflare/Vercel 用 ESM Functions，traesite 用独立 CommonJS `server.js`）：
 ```
                  GitHub: daodejing-kb
                           │ git push
@@ -62,8 +72,10 @@ npx wrangler pages deploy .
   🌐 hui-skill.org                      🌐 huihui-skill.org
 ```
 
+（另：traesite FunctionWeb 通过 trae-deploy CLI 独立部署，Node20 + `server.js` CommonJS 副本，🌐 aidaode.traesite.cn）
+
 ## API 架构
-- 聊天：`POST /api/chat`（body `{ messages, level }`）→ DeepSeek `deepseek-chat`，L1-L4 分层 System Prompt
+- 聊天：`POST /api/chat`（body `{ messages, level, user_id, feedback_type, page_url, attachments }`）→ DeepSeek `deepseek-v4-flash`，L1-L4 分层 System Prompt + 反馈 SOP
 - 亲子对话：`POST /api/family_chat`
 - 亲子进度：`api/family_progress.js`
 - 元数据版本：`functions/api/metadata-version.js`
@@ -88,6 +100,7 @@ npx wrangler pages deploy .
 1. 读取 `PROJECT_CONTEXT.md`，与本地实际状态比较
 2. 如有冲突（文件缺失、接口变更、架构调整），提示用户处理
 3. 无冲突则提交，提交后更新 `PROJECT_CONTEXT.md` 相关条目
+4. 本地 commit 可自行执行；git push 须经用户确认后再执行
 
 ## 待办 / 已完成 工作流
 - 新任务 → 先加入 **待办** 列表
@@ -109,6 +122,18 @@ npx wrangler pages deploy .
 
 ### 4. 同步部署（古版竖排 + 繁体转换）
 - **实现**：古版竖排 + 繁体转换改动已 `git commit` + `push`（commit `3087f6a`），Cloudflare Pages 已同步部署
+- **状态**：完成
+
+### 5. 用户反馈功能（反馈 SOP + 图片上传 + 飞书落库）
+- **实现**：报错/建议/帮助三类反馈 SOP（逐轮问答 → 汇总确认 → 询问是否加图 → 用户确认后弹独立上传窗 → 自动继续提交）；前端关键词驱动触发弹窗（不依赖 AI 技术标记）；反馈数据落库飞书多维表格，反馈 ID 按 FB-YYYYMMDD-XXX 递增
+- **文件**：`js/huihui-chat.js`、`css/huihui-chat.css`、`api/_shared/system-prompt.js`、`api/_shared/feishu-bitable.js`、`functions/api/chat.js`、`api/chat.js`、`server.js`
+
+### 6. 反馈功能修复（落库 / 弹窗 / 缓存）
+- **实现**：修正 FEISHU_TABLE_ID 拼写错误（TableIdNotFound）；修复上传弹窗点击误关聊天面板（feedback_type 丢失）；资源引用加版本号 `?v=` 破除 Cloudflare 4 小时缓存（105 个 HTML）
+- **文件**：`_headers`、全部 `*.html`、`js/huihui-chat.js`
+
+### 7. 反馈部署流程固化
+- **实现**：新增 traesite（aidaode.traesite.cn）作为灰度先行验证环境，发布流程改为「traesite 验证通过 → 本地 commit → 用户确认后 git push 同步 hui-skill.org」
 - **状态**：完成
 
 ## 待办
