@@ -6,64 +6,6 @@
   padding: 32px 20px 12px;
 }
 
-/* 返回首页悬浮按钮（与全站 back-to-top 悬浮按钮风格一致） */
-.back-home-fab {
-  position: fixed;
-  right: 24px;
-  bottom: 84px;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: rgba(46, 95, 95, 0.88);
-  color: #faf8f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 3px 12px rgba(46, 95, 95, 0.35);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
-  z-index: 9990;
-}
-
-.back-home-fab:hover,
-.back-home-fab:focus {
-  background: rgba(26, 59, 46, 0.95);
-  box-shadow: 0 5px 18px rgba(46, 95, 95, 0.45), 0 0 0 3px rgba(212, 175, 55, 0.25);
-  transform: translateY(-2px) scale(1.06);
-  outline: none;
-  text-decoration: none;
-  color: #faf8f0;
-}
-
-.back-home-fab:active {
-  transform: translateY(0) scale(0.96);
-}
-
-.back-home-fab svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-@media (max-width: 768px) {
-  .back-home-fab {
-    width: 40px;
-    height: 40px;
-    right: 16px;
-    bottom: 68px;
-  }
-
-  .back-home-fab svg {
-    width: 17px;
-    height: 17px;
-  }
-}
-
 .help-header h1 {
   margin: 0 0 8px;
   font-size: 1.9em;
