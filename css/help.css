@@ -19,6 +19,17 @@
   font-size: 0.98em;
 }
 
+/* 回到主页 + 提示语同行布局 */
+.help-nav {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.help-nav .help-sub {
+  margin-left: auto;
+  font-size: 0.9em;
+}
+
 .help-main {
   max-width: 820px;
   margin: 0 auto;
