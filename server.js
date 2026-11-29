@@ -351,8 +351,46 @@ function loadHelpManual() {
     return _helpManual;
 }
 
+// ===== 停用词（口语化虚词/语气词，匹配前剔除，降低长句噪声）=====
+var HELP_STOPWORDS = [
+    '我们', '你们', '他们', '她们', '它们',
+    '怎么', '怎样', '怎么样', '如何', '什么', '为什么', '为啥', '知道',
+    '请问', '麻烦', '帮忙', '谢谢', '你好',
+    '想要', '可以', '能够', '应该', '需要', '希望', '打算',
+    '一下', '给我', '告诉', '变成',
+    '这个', '那个', '这些', '那些', '关于', '还有', '以及',
+    '我', '你', '他', '她', '它',
+    '的', '了', '吗', '呢', '啊', '吧', '呀', '哦', '嗯', '嘛', '咯',
+    '是', '有', '在', '和', '与', '或', '就', '都', '还', '很', '太', '这', '那', '个',
+    '想', '要', '能', '会'
+];
+
+var HELP_STOPWORDS_SORTED = HELP_STOPWORDS.slice().sort(function (a, b) { return b.length - a.length; });
+
+// ===== 同义词（口语化/近义 → 规范关键词，规范词见 help-manual.json 各节 keywords）=====
+var HELP_SYNONYM_MAP = {
+    '搜': '搜索', '查': '搜索', '检索': '搜索', '查找': '搜索',
+    '难度': '层级', '深度': '层级', '档': '层级', '档位': '层级',
+    '小孩': '儿童', '娃': '儿童', '宝贝': '儿童', '孩子': '儿童', '小朋友': '儿童',
+    '提问': '聊天', '对话': '聊天', '请教': '聊天', '问答': '聊天',
+    '出错': '报错', '出问题': '报错', '坏了': '报错', '故障': '报错', '不能用': '报错',
+    '意见': '建议',
+    '进步': '成长', '升级': '成长', '阶段': '成长',
+    '换': '切换', '改': '切换', '变换': '切换', '更换': '切换',
+    '用': '使用', '操作': '使用', '怎么用': '使用', '用法': '使用',
+    '解读': '读解', '释义': '读解', '读法': '读解'
+};
+
 function normalizeHelp(text) {
     return String(text || '').replace(/[\s，。！？、,.!?：:；;（）()【】\[\]""'']/g, '').toLowerCase();
+}
+
+function removeHelpStopwords(text) {
+    var s = normalizeHelp(text);
+    for (var i = 0; i < HELP_STOPWORDS_SORTED.length; i++) {
+        s = s.split(HELP_STOPWORDS_SORTED[i]).join('');
+    }
+    return s;
 }
 
 function helpBigrams(text) {
@@ -362,32 +400,51 @@ function helpBigrams(text) {
     return out;
 }
 
-function scoreHelpSection(section, qNorm, qBigrams) {
+function expandHelpKeyword(keyword) {
+    var norm = normalizeHelp(keyword);
+    var variants = [norm];
+    for (var colloquial in HELP_SYNONYM_MAP) {
+        if (normalizeHelp(HELP_SYNONYM_MAP[colloquial]) === norm) {
+            var v = normalizeHelp(colloquial);
+            if (variants.indexOf(v) === -1) variants.push(v);
+        }
+    }
+    return variants;
+}
+
+function scoreHelpSection(section, qClean, qBigrams) {
     var score = 0;
     var title = normalizeHelp(section.title);
     var body = normalizeHelp(section.body);
     var keywords = (section.keywords || []);
     for (var i = 0; i < keywords.length; i++) {
-        var kw = normalizeHelp(keywords[i]);
-        if (kw && qNorm.indexOf(kw) !== -1) score += 10;
+        var variants = expandHelpKeyword(keywords[i]);
+        var matched = false;
+        for (var v = 0; v < variants.length; v++) {
+            if (variants[v] && qClean.indexOf(variants[v]) !== -1) { matched = true; break; }
+        }
+        if (matched) {
+            if (title.indexOf(normalizeHelp(keywords[i])) !== -1) score += 12;
+            else score += 8;
+        }
     }
-    if (title && qNorm.indexOf(title) !== -1) score += 15;
+    if (title && qClean.indexOf(title) !== -1) score += 20;
     for (var j = 0; j < qBigrams.length; j++) {
-        if (title.indexOf(qBigrams[j]) !== -1) score += 4;
+        if (title.indexOf(qBigrams[j]) !== -1) score += 3;
         else if (body.indexOf(qBigrams[j]) !== -1) score += 1;
     }
     return score;
 }
 
 function helpSearchManual(query, limit) {
-    var qNorm = normalizeHelp(query);
-    var qBigrams = helpBigrams(query);
+    var qClean = removeHelpStopwords(query);
+    var qBigrams = helpBigrams(qClean);
     var sections = (loadHelpManual().sections) || [];
     limit = limit || 3;
     var scored = [];
     for (var i = 0; i < sections.length; i++) {
         var s = sections[i];
-        var sc = scoreHelpSection(s, qNorm, qBigrams);
+        var sc = scoreHelpSection(s, qClean, qBigrams);
         if (sc > 0) scored.push({ id: s.id, title: s.title, body: s.body, url: s.url || '', score: sc });
     }
     scored.sort(function (a, b) { return b.score - a.score; });
