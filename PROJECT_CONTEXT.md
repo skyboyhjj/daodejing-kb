@@ -43,6 +43,9 @@
 | `server.js` | 本地开发服务器（静态 + /api/chat 代理） |
 | `docs/` | 设计文档（见 AGENTS.md 预读规则） |
 | `scripts/` | 自动化运维工具链（见 package.json scripts） |
+| `scripts/bump-asset-version.js` | 资产版本号自动注入（内容哈希，破除 Cloudflare .js 缓存） |
+| `_headers` | Cloudflare Pages 响应头（安全 + 缓存策略；.js 缓存硬编码 4h 无法覆盖） |
+| `.githooks/pre-commit` | git pre-commit 钩子（提交前自动注入资产版本号） |
 
 ## 部署命令
 ### traesite（aidaode.traesite.cn，灰度/先行验证）
@@ -77,6 +80,12 @@ vercel --prod
 ```
 
 （另：traesite FunctionWeb 通过 trae-deploy CLI 独立部署，Node20 + `server.js` CommonJS 副本，🌐 aidaode.traesite.cn）
+
+## 静态资源缓存策略
+- Cloudflare Pages 对 `.js` 文件**硬编码 `Cache-Control: max-age=14400`（4 小时）**，`_headers` 无法覆盖（同时额外注入 nosniff 导致重复）；`.css`/`.json` 的 `_headers` Cache-Control 可正常生效（`/css/*`=86400、`/data/*.json`=3600）。traesite（server.js）为 no-cache。
+- 破缓存方案：静态资源引用加 `?v=<内容哈希>`（新 URL 不命中缓存）。版本号**跟随资产内容**（SHA-256 前 8 位，逐资产独立），资产未变则 URL 不变、零改动，只有引用已变资产的 HTML 才更新版本号。
+- 自动化：`scripts/bump-asset-version.js` 扫描全站 HTML 的 `?v=` 引用并按资产内容哈希替换；`.githooks/pre-commit` 钩子（`core.hooksPath=.githooks`）每次 commit 自动执行，无需手动维护版本号。
+- 注意：新克隆仓库需先执行 `git config core.hooksPath .githooks`；`.gitattributes` 强制 `.githooks/*` 用 LF 行尾。
 
 ## API 架构
 - 聊天：`POST /api/chat`（body `{ messages, level, user_id, feedback_type, page_url, attachments }`）→ DeepSeek `deepseek-v4-flash`，L1-L4 分层 System Prompt + 反馈 SOP；`[HELP:QUERY]` 前缀触发网站使用手册 RAG（检索手册分节注入提示词，返回 `_helpSources` 来源）
@@ -143,6 +152,10 @@ vercel --prod
 ### 8. 网站使用手册（RAG 帮助）
 - **实现**：新增 help.html 使用手册页（10 节手册 + 复用悬浮聊天做 RAG 助手）；手册内容单一数据源 data/help-manual.json，前端渲染与后端 RAG 检索共用；后端检测 [HELP:QUERY] 前缀 → 检索手册分节（关键词 + bigram 加权）→ 注入提示词 → 返回 _helpSources 来源链接；帮助页聊天隐藏 L1-L4（CSS body[data-huihui-mode="help"] + !important），普通消息自动走手册 RAG；「我要帮助」入口跳转 help.html
 - **文件**：`help.html`、`css/help.css`、`data/help-manual.json`、`api/_shared/help-search.js`、`api/_shared/system-prompt.js`、`functions/api/chat.js`、`server.js`、`js/huihui-chat.js`、`css/huihui-chat.css`
+
+### 9. 静态资源缓存策略（内容哈希版本化）
+- **实现**：诊断出 Cloudflare Pages 对 `.js` 硬编码 4 小时缓存（`_headers` 无法覆盖）；版本号从「git 短 hash」升级为「资产内容哈希」（SHA-256 前 8 位，逐资产独立），资产未变零改动、只更新引用已变资产的 HTML；新增 `scripts/bump-asset-version.js` + `.githooks/pre-commit` 钩子（`core.hooksPath=.githooks`）实现提交前自动注入
+- **文件**：`scripts/bump-asset-version.js`、`.githooks/pre-commit`、`.gitattributes`、`package.json`、全部 `*.html`
 
 ## 待办
 - 【A 生僻字注音】方案（暂不实施，仅记录）：在 `chapters/*.html` 原文中给生僻字 / 多音易错字加拼音（`<ruby>` 标签），只注难字、不全文注音；多音字按王弼本语境定音，有争议者标注「或读 X」不抹掉考据；外挂增强实现（独立 JS/CSS + 注音数据），并纳入 s2t 复查流程。实施前需先起草「注音规约」（范围 / 多音字对照 / 争议处理 / 繁体兼容）。
