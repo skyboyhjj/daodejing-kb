@@ -1,7 +1,7 @@
 
 # Phase 4：生产运维、全链路监控与持续交付
 
-> **依据文档**: `docs/metadata-implementation-plan.md`（Phase 1-3 完成）| `docs/metadata-lifecycle-design.md`（§1-§8 参考）  
+> **依据文档**: `docs/08-内容生产/metadata-implementation-plan.md`（Phase 1-3 完成）| `docs/08-内容生产/metadata-lifecycle-design.md`（§1-§8 参考）  
 > **当前系统版本**: Phase 1-3 全部完成 (2026-05-15) | **优先级**: P2 — 运维成熟度提升  
 > **前置状态**: 81 章全量上线、混合架构（Cloudflare + Vercel）就绪、自动化测试通过
 
