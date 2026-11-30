@@ -19,7 +19,7 @@
 | 用户认知水平 (L1-L4) | `docs/07-认知成长/设计方案-定义用户认知水平（L1-L4）.md` |
 | 元数据生命周期 | `docs/08-内容生产/metadata-lifecycle-design.md` |
 | 元数据实施规划 | `docs/08-内容生产/metadata-implementation-plan.md` |
-| L1 内容分离 | `docs/08-内容生产/l1-content-separation-plan.md` |
+| L1 内容分离 | `docs/07-认知成长/l1-content-separation-plan.md` |
 | 三层自动化运维 | `docs/10-部署/three-layer-automation-ops.md` |
 | 首页重构 | `docs/09-首页与使用手册/道德经亲子体验营首页重构执行规格.md` |
 | 用户反馈功能 | `docs/04-反馈建议/首页用户反馈功能 · 设计方案.md` |
