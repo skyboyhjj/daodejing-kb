@@ -173,7 +173,7 @@
         return '<div class="skillup-card-inner">' +
             // 头部：图标 + 标题
             '<div class="skillup-card-header">' +
-            '<span class="skillup-card-icon">🪷</span>' +
+            '<span class="skillup-card-icon">💧</span>' +
             '<span class="skillup-card-title">我的修行之旅</span>' +
             '</div>' +
             // 主体
@@ -206,7 +206,7 @@
         return '<div class="skillup-card-inner">' +
             // 头部
             '<div class="skillup-card-header">' +
-            '<span class="skillup-card-icon">🪷</span>' +
+            '<span class="skillup-card-icon">💧</span>' +
             '<span class="skillup-card-title">我的修行之旅</span>' +
             '</div>' +
             // 主体
@@ -216,7 +216,7 @@
             '<div class="skillup-metric">📖 <strong>81</strong> 章，全程走过</div>' +
             '<div class="skillup-metric">💬 和慧惠聊过 <strong>' + msgCount + '</strong> 次</div>' +
             '<div class="skillup-metric">🎯 从"白话"到"学术"，你探索了每一种深度</div>' +
-            '<div class="skillup-metric">🪷 你从水滴出发，汇入江海</div>' +
+            '<div class="skillup-metric">💧 你从水滴出发，汇入江海</div>' +
             '</div>' +
             '<p class="skillup-card-closing skillup-completion-quote">' +
             '老子说："信言不美，美言不信。"<br>你读完了最后一章，但这不是结束。' +
@@ -270,7 +270,7 @@
         var stageHistory = summary.stageHistory || [];
         if (stageHistory.length > 0) {
             html += '<div class="skillup-detail-section">' +
-                '<div class="skillup-detail-label">🪷 阶段跃迁记录</div>' +
+                '<div class="skillup-detail-label">💧 阶段跃迁记录</div>' +
                 '<div class="skillup-detail-list">';
             stageHistory.forEach(function (h) {
                 var dateStr = formatDate(h.timestamp);
@@ -395,7 +395,7 @@
         var html = '<div class="skillup-retro-content">' +
             // 头部
             '<div class="skillup-retro-header">' +
-            '<span class="skillup-retro-icon">🪷</span>' +
+            '<span class="skillup-retro-icon">💧</span>' +
             '<h2 class="skillup-retro-title">回顾旅程</h2>' +
             '<button class="skillup-retro-close">✕</button>' +
             '</div>';
@@ -424,7 +424,7 @@
         // 阶段跃迁
         if (stageHistory.length > 0) {
             html += '<div class="skillup-retro-section">' +
-                '<h3 class="skillup-retro-section-title">🪷 跃迁之路</h3>' +
+                '<h3 class="skillup-retro-section-title">💧 跃迁之路</h3>' +
                 '<div class="skillup-retro-timeline">';
             stageHistory.forEach(function (h) {
                 var dateStr = formatDate(h.timestamp);
