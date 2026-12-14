@@ -37,7 +37,9 @@
 | `api/_shared/help-search.js` | 手册检索（关键词精确匹配 + 字符 bigram 加权评分） |
 | `js/skillup-tracker.js` / `skillup-ui.js` / `skillup-consent.js` | SkillUP 认知成长追踪 |
 | `js/family.js` / `css/family.css` | 亲子时光 |
-| `js/kongmen-map.js` / `css/kongmen-map.css` | 空门地图 |
+| `kongmen-map.html` | 孔门地图页（**归属「袭明每日镜鉴」，本站仅作托管**；不进本站导航，站内无入站链接） |
+| `js/kongmen-map.js` / `css/kongmen-map.css` | 孔门地图外挂模块（配套上页；设计依据《孔门地图 V2.0·设计方案》，该文档不在本仓 `docs/`） |
+| `rag-admin.html` | RAG 检索配置可视化编辑器（**内部运维工具，不进站内导航**；导出 `data/rag-config.json` 后走 Git 部署，见 `docs/09-首页与使用手册/RAG 检索配置 · 设计方案.md` §五/§六） |
 | `js/memorial-512.js` / `css/memorial-512.css` | 5·12 纪念功能 |
 | `css/daodejing-styles.css` | 全站主样式 |
 | `server.js` | 本地开发服务器（静态 + /api/chat 代理） |
@@ -80,6 +82,12 @@ vercel --prod
 ```
 
 （另：traesite FunctionWeb 通过 trae-deploy CLI 独立部署，Node20 + `server.js` CommonJS 副本，🌐 aidaode.traesite.cn）
+
+## 仓内子项目：twin_ledger/（内容生产，非用户可见面）
+- **定位**：《道德经》81 章读解的「生产炉 → 净化 → 回收站 → 回灌」内容生产子项目（Twin Ledger Architecture，双账本），自有 `twin_ledger/PROJECT_CONTEXT.md`、`DEPLOY.md` 与 Git 节奏（每批 commit + push），不经由本站发布流程。
+- **与主站关系**：仅**内容上游**（产出五步读解与 SPO 图谱），代码零耦合——主站 `chapters/`、`js/`、`api/` 均不读取它。
+- **不参与前端构建**：`scripts/build-index.js` 只扫 `chapters/` + `concepts/` + `docs/`，`scripts/validate.js` 只扫 `chapters/`，均不覆盖 `twin_ledger/`；不进 `docs/` 搜索索引，不属用户可见面。
+- **待决策（公开面）**：该目录已入库但站点无访问控制，部署后其 md/json 可被直接访问；「部署排除」或「迁出为独立仓库/submodule」尚未决定，本次不做。
 
 ## 静态资源缓存策略
 - Cloudflare Pages 对 `.js` 文件**硬编码 `Cache-Control: max-age=14400`（4 小时）**，`_headers` 无法覆盖（同时额外注入 nosniff 导致重复）；`.css`/`.json` 的 `_headers` Cache-Control 可正常生效（`/css/*`=86400、`/data/*.json`=3600）。traesite（server.js）为 no-cache。
