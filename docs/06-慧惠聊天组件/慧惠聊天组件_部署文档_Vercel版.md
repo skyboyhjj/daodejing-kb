@@ -1,9 +1,24 @@
 # 慧惠聊天组件 · 部署文档
 
-> **版本**：v2.2
-> **日期**：2026-05-08
+> **版本**：v2.3（2026-12-28 追加废弃标注）｜正文内容仍为 v2.2（2026-05-08）
 > **当前主部署平台**：Cloudflare Pages（自定义域名 `hui-skill.org` / 默认域名 `daodejing-skill.pages.dev`）
-> **备用/历史部署**：Vercel（`huihui-skill.org`）
+> **备用/历史部署**：Vercel（`huihui-skill.org`）——**已废弃，代码已删除**
+
+> ⚠️ **已废弃（仅限 Vercel 部分）**
+>
+> `vercel.json`、`api/chat.js`、`api/family_chat.js`、`api/family_progress.js`、`api/strategy-audit.js`、`api/upload-image.js` 已于提交 `391787a`（2026-12-28）删除。
+> 本文档中凡涉及 **Vercel 部署 / `vercel --prod` / `api/*.js` 作为 Serverless Function** 的步骤，均为**历史存档，不可照做**。
+>
+> **现行活跃部署（2026-12-28 实测）**：
+>
+> | 站点 | 形态 | 判定依据 |
+> |---|---|---|
+> | `hui-skill.org`、`daodejing-skill.pages.dev` | **Cloudflare Pages** | `Server: cloudflare` + `cf-ray` 头；`/api/chat`、`/api/family_chat`、`/api/upload-image` 由 `functions/api/*.js` 提供（OPTIONS 204、GET 405 JSON） |
+> | `daodejing.hui-skill.cn` | **自建 VPS（阿里云 121.41.215.36）** | `Server: nginx/1.25.5`；`/api/*` 由 `server.js`（单文件 95 KB，含 `/api/chat`、`/api/family_chat`、`/api/strategy-audit`、`/api/upload-image`、`/api/metadata*`、`/api/family_progress` 全部路由）提供 |
+>
+> **共享定义源**：`api/_shared/*`（9 个文件）被 Cloudflare `functions/api/*.js` 与 `server.js` 共同依赖，**不得随入口文件一并删除**。
+>
+> 替代文档：`docs/10-部署/three-layer-automation-ops.md`（三层自动化运维）。
 
 ---
 
