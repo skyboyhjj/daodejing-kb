@@ -6,9 +6,8 @@
  * Phase 3: 接入飞书 Bitable 持久化存储（已实现，见 feishu-bitable.js）
  *
  * 使用者:
- *   api/chat.js             — 反馈确认时调用 saveFeedback()
  *   functions/api/chat.js   — 反馈确认时调用 saveFeedback()
- *   api/admin/feedback.js   — 管理后台调用 listFeedback() / updateFeedback()（预留）
+ *   api/admin/feedback.js   — 管理后台调用 listFeedback() / updateFeedback()（预留，尚未实现）
  */
 import { buildFeedbackFields, appendFeedbackRecord, getNextFeedbackId } from './feishu-bitable.js';
 

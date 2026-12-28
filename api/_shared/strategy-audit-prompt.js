@@ -1,16 +1,15 @@
 /**
  * 慧惠 对话策略审计 Prompt — 规范定义
  * 这是 buildAuditPrompt 的唯一规范来源。
- * 修改此文件后，所有端点（Vercel / Cloudflare Pages / 本地开发）自动同步。
+ * 修改此文件后，所有端点（Cloudflare Pages / 自建 VPS）自动同步。
  *
  * 设计边界（宪法第 195 行「慧惠AI初审 + 人类导师深度修订」）：
  *   本 Prompt 只让 AI 做「提出 + 探测」（初审），产出候选策略建议；
  *   「整合」绝不在此发生——必须由人类导师审阅后手工修改。
  *
  * 使用者:
- *   api/strategy-audit.js             — Vercel Serverless Function
  *   functions/api/strategy-audit.js   — Cloudflare Pages Function
- *   server.js                         — 本地开发服务器（持有 CommonJS 副本）
+ *   server.js                         — 自建 VPS 生产服务（持有 CommonJS 副本）
  */
 
 export function buildAuditPrompt() {

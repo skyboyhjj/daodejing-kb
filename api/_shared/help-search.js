@@ -1,7 +1,7 @@
 /**
  * 网站使用手册检索 — 规范定义
  * 用于「使用帮助页 / 聊天」的 RAG 检索：将用户问题匹配到手册分节。
- * 使用者：functions/api/chat.js（ESM）、api/chat.js（ESM）。
+ * 使用者：functions/api/chat.js（ESM）。
  * server.js（CommonJS）使用内联副本，见 server.js 内 helpSearchManual。
  *
  * 检索配置（停用词/同义词/权重）外部化到 data/rag-config.json，

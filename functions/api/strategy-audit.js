@@ -3,7 +3,7 @@
  * POST /api/strategy-audit → 分析亲子共读对话，产出候选策略建议
  * 环境变量：DEEPSEEK_API_KEY（在 Cloudflare Pages 后台配置）
  *
- * 伦理边界同 api/strategy-audit.js：只读、不落库、强制 disclaimer
+ * 伦理边界同 server.js 的 /api/strategy-audit 路由：只读、不落库、强制 disclaimer
  */
 import { buildAuditPrompt } from '../../api/_shared/strategy-audit-prompt.js';
 

@@ -4,9 +4,8 @@
  * 修改此文件后，所有 API 端点自动同步。
  *
  * 使用者:
- *   api/chat.js             — Vercel Serverless Function (process.env)
  *   functions/api/chat.js   — Cloudflare Pages Function (context.env)
- *   server.js               — 本地开发服务器 (process.env)
+ *   server.js               — 自建 VPS 生产服务（线上真身，process.env）
  *
  * @param {string} content      - 用户反馈内容（可能带 [FEEDBACK] 前缀）
  * @param {string} feedbackType - 反馈类型：'bug' | 'suggestion' | 'help' | 'general'

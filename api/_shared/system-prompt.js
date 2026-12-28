@@ -1,12 +1,11 @@
 /**
  * 慧惠 System Prompt — 规范定义
  * 这是 buildSystemPrompt 的唯一规范来源。
- * 修改此文件后，所有 API 端点（Vercel / Cloudflare Pages / 本地开发）自动同步。
+ * 修改此文件后，所有 API 端点（Cloudflare Pages / 自建 VPS）自动同步。
  *
  * 使用者:
- *   api/chat.js             — Vercel Serverless Function
  *   functions/api/chat.js   — Cloudflare Pages Function
- *   server.js               — 本地开发服务器
+ *   server.js               — 自建 VPS 生产服务
  */
 
 export function buildSystemPrompt(level) {

@@ -64,7 +64,7 @@ function buildSubject(content, feedbackType) {
     return '【道德经亲子体验营】用户反馈 · ' + label + ' · ' + bjTime;
 }
 
-// 模拟 api/chat.js 中的 SOP 类型解析
+// 模拟 server.js /api/chat 中的 SOP 类型解析
 function parseFeedbackType(messages) {
     var feedbackType = 'general';
     var firstUserMsg = (messages || []).filter(function (m) { return m.role === 'user'; })[0];
