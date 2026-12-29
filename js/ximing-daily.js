@@ -86,7 +86,18 @@
   html += "</div>";
 
   mount.innerHTML = html;
-  mount.hidden = false;
+  mount.hidden = true;                       // 默认折叠：首页只显示入口链接
+
+  var wrap = document.getElementById("ximing-entry-wrap");
+  var entry = document.getElementById("ximing-entry");
+  if (wrap && entry) {
+    wrap.hidden = false;                     // 有当日数据才露出入口
+    entry.addEventListener("click", function () {
+      var open = entry.getAttribute("aria-expanded") === "true";
+      entry.setAttribute("aria-expanded", open ? "false" : "true");
+      mount.hidden = open;
+    });
+  }
 
   var note = document.getElementById("ximing-note");
   var toastEl = document.createElement("div");
