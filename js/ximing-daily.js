@@ -62,7 +62,7 @@
   html += "</div>";
   html += '<div class="ximing-cards">';
   html += card(doc.dao, "daodejing");
-  if (doc.reason) html += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
+  if (doc.reason && doc.reason.indexOf("无共现标签") !== 0) html += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
   html += card(doc.lun, "lunyu");
   html += "</div>";
   if (c) {

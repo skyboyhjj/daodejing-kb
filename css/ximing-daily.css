@@ -23,15 +23,20 @@
 .ximing-reason{text-align:center;font-size:12.5px;color:#9c6b4a;letter-spacing:.5px;padding:2px 0;}
 .ximing-reason::before,.ximing-reason::after{content:"·";margin:0 8px;color:#ccc;}
 .ximing-reviewed{font-size:11px;letter-spacing:1px;color:#fff;background:#7a8b6f;padding:1px 8px;border-radius:9px;margin-right:10px;}
-.ximing-entry-wrap{margin:0 20px 20px;}
-.ximing-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;
-  border:1px dashed #7a8b6f;background:#f3f6f1;color:#4d5c48;border-radius:22px;
-  padding:11px 18px;font-size:15px;letter-spacing:1px;font-family:inherit;cursor:pointer;transition:border-color .2s,background .2s;}
-.ximing-entry:hover{border-style:solid;background:#eef3ea;}
-.ximing-entry:focus-visible{outline:2px solid #7a8b6f;outline-offset:2px;}
-.ximing-entry-arrow{font-size:11px;transition:transform .18s;}
+.ximing-entry-wrap{max-width:720px;width:100%;margin:0 auto 40px;padding:0 20px;box-sizing:border-box;}
+.ximing-entry{display:flex;align-items:center;gap:16px;width:100%;box-sizing:border-box;
+  background:#fffef5;border:1px solid #d4c9a8;border-radius:12px;
+  padding:18px 22px;color:inherit;font-family:inherit;font-size:inherit;text-align:left;
+  cursor:pointer;transition:border-color .25s,background .25s;}
+.ximing-entry:hover{border-color:#b8c8a0;background:#fffcf0;}
+.ximing-entry:focus-visible{outline:2px solid #2e5f5f;outline-offset:2px;}
+.ximing-entry-icon{font-size:1.7em;line-height:1;}
+.ximing-entry-body{display:flex;flex-direction:column;gap:3px;flex:1;}
+.ximing-entry-title{font-size:1.15em;font-weight:700;color:#2e5f5f;}
+.ximing-entry-desc{font-size:0.85em;color:#888;line-height:1.5;}
+.ximing-entry-arrow{font-size:11px;color:#7a8b6f;transition:transform .18s;}
 .ximing-entry[aria-expanded="true"] .ximing-entry-arrow{transform:rotate(180deg);}
-@media (max-width:420px){.ximing-entry{font-size:14px;padding:10px 14px;}}
+@media (max-width:420px){.ximing-entry{padding:14px 16px;gap:12px;}.ximing-entry-title{font-size:1.05em;}}
 .ximing-cut{font-size:11px;color:#b0a894;margin-left:6px;letter-spacing:.5px;}
 .ximing-interp{margin-top:16px;background:#fffefb;border:1px solid #e6e2d9;border-radius:14px;padding:22px 22px 18px;}
 .ximing-seg{margin:0 0 12px;font-size:14.5px;line-height:1.85;color:#4a4a4a;}
