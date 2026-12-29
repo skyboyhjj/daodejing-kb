@@ -44,22 +44,38 @@
     var h = '<article class="ximing-card" data-canon="' + canon + '">';
     h += '<div class="ximing-src">' + name + " · " + esc(item.chapter || item.id) + "</div>";
     h += '<p class="ximing-origin">' + esc(item.original) + "</p>";
-    if (item.plain) h += '<p class="ximing-plain"><span class="ximing-lbl">白话</span>' + esc(item.plain) + "</p>";
+    if (item.plain) h += '<p class="ximing-plain"><span class="ximing-lbl">白话</span>' + esc(item.plain) +
+      (item.plain_truncated ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
     if (item.insight) h += '<p class="ximing-insight"><span class="ximing-lbl">引申</span>' + esc(item.insight) + "</p>";
     if (item.doubt) h += '<div class="ximing-doubt">存疑：' + esc(item.doubt) + "</div>";
     return h + "</article>";
   }
 
   var q = doc.quadrant || "找自己";
+  var c = doc.content && doc.content.gap ? doc.content : null;   // 有已审四段才渲染
   var html = "";
-  html += '<div class="ximing-head"><h2>每日袭明</h2><span class="ximing-date">' + esc(doc.date) + "</span></div>";
+  html += '<div class="ximing-head"><h2>每日袭明</h2>' +
+    (doc.source === "active" ? '<span class="ximing-reviewed">已审核</span>' : "") +
+    '<span class="ximing-date">' + esc(doc.date) + "</span></div>";
   html += '<div class="ximing-quad"><span class="ximing-badge" data-q="' + esc(q) + '">' + esc(q) + "</span>";
-  html += '<p class="ximing-tip">' + esc(tip(q, doc.dao, doc.lun, doc.reason)) + "</p></div>";
+  if (!c) html += '<p class="ximing-tip">' + esc(tip(q, doc.dao, doc.lun, doc.reason)) + "</p>";
+  html += "</div>";
   html += '<div class="ximing-cards">';
   html += card(doc.dao, "daodejing");
   if (doc.reason) html += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
   html += card(doc.lun, "lunyu");
   html += "</div>";
+  if (c) {
+    var df = c.diff || {}, jb = c.jing_bian || {};
+    html += '<div class="ximing-interp">';
+    if (c.gap) html += '<div class="ximing-seg"><span class="ximing-lbl">找差距</span>' + esc(c.gap) + "</div>";
+    if (df.text) html += '<div class="ximing-seg"><span class="ximing-lbl">找差异</span>' + esc(df.text) + "</div>";
+    if (jb.jing) html += '<div class="ximing-seg"><span class="ximing-lbl">经</span>' + esc(jb.jing) + "</div>";
+    if (jb.bian) html += '<div class="ximing-seg"><span class="ximing-lbl">变</span>' + esc(jb.bian) + "</div>";
+    if (c.question) html += '<div class="ximing-seg ximing-q"><span class="ximing-lbl">今日一问</span>' + esc(c.question) + "</div>";
+    if (c.doubt) html += '<div class="ximing-doubt">存疑：' + esc(c.doubt) + "</div>";
+    html += "</div>";
+  }
   html += '<div class="ximing-actions">';
   html += '<textarea id="ximing-note" placeholder="今日一得……可以只写半句，也可以留空。"></textarea>';
   html += '<div class="ximing-btns">';

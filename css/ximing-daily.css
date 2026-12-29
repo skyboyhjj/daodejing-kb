@@ -22,6 +22,12 @@
 .ximing-doubt{margin-top:10px;padding:10px 12px;background:#faf8f3;border-radius:8px;font-size:13px;line-height:1.7;color:#7a6a55;}
 .ximing-reason{text-align:center;font-size:12.5px;color:#9c6b4a;letter-spacing:.5px;padding:2px 0;}
 .ximing-reason::before,.ximing-reason::after{content:"·";margin:0 8px;color:#ccc;}
+.ximing-reviewed{font-size:11px;letter-spacing:1px;color:#fff;background:#7a8b6f;padding:1px 8px;border-radius:9px;margin-right:10px;}
+.ximing-cut{font-size:11px;color:#b0a894;margin-left:6px;letter-spacing:.5px;}
+.ximing-interp{margin-top:16px;background:#fffefb;border:1px solid #e6e2d9;border-radius:14px;padding:22px 22px 18px;}
+.ximing-seg{margin:0 0 12px;font-size:14.5px;line-height:1.85;color:#4a4a4a;}
+.ximing-seg:last-child{margin-bottom:0;}
+.ximing-q{padding-top:12px;border-top:1px dashed #e6e2d9;color:#2b2b2b;font-size:15px;}
 .ximing-actions{margin-top:22px;}
 .ximing-actions textarea{width:100%;box-sizing:border-box;border:1px solid #e6e2d9;border-radius:10px;background:transparent;color:#2b2b2b;padding:13px;font-size:15px;font-family:inherit;line-height:1.8;min-height:64px;resize:vertical;}
 .ximing-actions textarea:focus{outline:none;border-color:#7a8b6f;}
