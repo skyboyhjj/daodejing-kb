@@ -1,0 +1,70 @@
+name: daily-ximing
+
+# 每日袭明 · 阶段 1：UTC 00:10 刷新 data/daily.js（1 dao + 1 lun 配对）
+# 前置：仓库 Secrets 需配置 SHARED_VERSES_TOKEN（对 skyboyhjj/shared-verses 的只读权限）
+#       —— 内容仓为 PRIVATE，未配置则本 workflow 直接失败，不写空文件。
+
+on:
+  schedule:
+    - cron: "10 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-ximing
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Clone content repo (PRIVATE)
+        env:
+          TOKEN: ${{ secrets.SHARED_VERSES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN:-}" ]; then
+            echo "::error::缺少 secrets.SHARED_VERSES_TOKEN（内容仓为私有，需只读 PAT）"
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/skyboyhjj/shared-verses.git" /tmp/sv
+
+      - name: Export dist (gen_daily 的唯一输入)
+        run: |
+          set -euo pipefail
+          cd /tmp/sv
+          python tools/export_dist.py
+          python tools/export_dist.py --check
+
+      - name: Generate data/daily.js
+        run: |
+          set -euo pipefail
+          cd /tmp/sv
+          python tools/gen_daily.py --selfcheck
+          python tools/gen_daily.py --js "$GITHUB_WORKSPACE/data/daily.js"
+
+      - name: Commit if changed
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          if [ ! -s data/daily.js ]; then
+            echo "::error::data/daily.js 为空，失败即停（不写空文件）"
+            exit 1
+          fi
+          if git diff --quiet -- data/daily.js; then
+            echo "今日内容未变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/daily.js
+          git commit -m "chore(daily): refresh data/daily.js ($(date -u +%F))"
+          git push
