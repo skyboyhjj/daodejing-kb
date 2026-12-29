@@ -59,13 +59,13 @@ ch50['parent_tips'] = (
 
 # Update review status
 ch50['review_status'] = 'pending'
-ch50['reviewed_by'] = '何继杰'
+ch50['reviewed_by'] = 'R1'
 ch50['reviewed_at'] = datetime.now().strftime('%Y-%m-%d')
 
 # Append history entry
 ch50['review_history'].append({
     'action': 'revision_submitted',
-    'by': '何继杰',
+    'by': 'R1',
     'at': datetime.now().isoformat() + 'Z',
     'notes': 'Qoder基于7维度审核报告优化：刺猬→蜗牛，新增生生之厚悖论，扩展安全注意事项至6条，优化互动点与家长提示。'
 })

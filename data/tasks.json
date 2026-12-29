@@ -1,8 +1,0 @@
-{
-  "_updated": "2026-11-05T11:32:08.052Z",
-  "_config": {
-    "maxConcurrent": 1,
-    "maxRetries": 3
-  },
-  "tasks": {}
-}

@@ -52,3 +52,6 @@ bugs/
 
 # GA 子模块（不入库）
 docs/GA评估资料/GenericAgent/
+data/family_metadata_review.md
+data/tasks.json
+data/family_chat_cache.json
