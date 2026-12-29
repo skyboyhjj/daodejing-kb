@@ -594,6 +594,16 @@ function getContentType(filePath) {
 function serveStatic(res, reqPath) {
     // 安全：防止目录穿越
     var safePath = path.normalize(reqPath).replace(/^(\.\.(\\|\/))+/, '');
+
+    // 安全：完整版元数据、AI 修订暂存区、审核追踪表、运行时任务状态含内部数据，
+    // 禁止静态直链下载（只能经 /admin/api/* 鉴权访问，或经 /api/metadata 读取脱敏版）
+    var denyStaticRe = /^\/?data\/(family_metadata(_staging)?\.json|family_metadata_review\.md|tasks\.json)$/;
+    if (denyStaticRe.test(safePath.replace(/\\/g, '/'))) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+    }
+
     var filePath = path.join(__dirname, safePath);
 
     // 如果是目录，尝试 index.html
@@ -1598,9 +1608,9 @@ function handleMetadataList(req, res) {
     var statusParam = url.searchParams.get('status');
     var searchParam = url.searchParams.get('search');
 
-    // 单章详情
+    // 单章详情（公开端点只读脱敏版，不含 reviewed_by/reviewed_at/review_history）
     if (chapterParam) {
-        var metadata = loadMetadataStore();
+        var metadata = loadFamilyMetadata();
         var ch = (metadata && metadata.chapters) ? metadata.chapters[chapterParam] : null;
         if (!ch) {
             sendJSON(res, 404, { error: '未找到第 ' + chapterParam + ' 章的元数据' });
@@ -1611,7 +1621,7 @@ function handleMetadataList(req, res) {
     }
 
     // 列表
-    var metadata = loadMetadataStore();
+    var metadata = loadFamilyMetadata();
     if (!metadata || !metadata.chapters) {
         sendJSON(res, 500, { error: '元数据加载失败' });
         return;
