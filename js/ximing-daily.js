@@ -1,15 +1,19 @@
-/* 每日袭明 · 阶段 1 渲染层（双卡配对）
-   数据：window.__DAILY__（由内容仓 tools/gen_daily.py --js 生成，首屏直出、无 fetch）
-   边界：不碰 canvases/original，只渲染；存疑/笔记仅 localStorage（版本化键），不上传 */
+/* 每日袭明 · 弹窗渲染层
+   数据：window.__DAILY__（内容仓 tools/daily_publish.py 生成，首屏直出、无 fetch）
+   版式：对齐《每日袭明_原型.html》——同一时刻只显示一部经典，右上角按钮切换对读
+   边界：不碰 canvases/original；笔记仅 localStorage（版本化键），不上传 */
 (function () {
   "use strict";
 
   var doc = window.__DAILY__;
   var mount = document.getElementById("ximing-daily");
-  if (!mount) return;
-  if (!doc || !doc.dao || !doc.lun) return; // 数据缺失则不渲染，页面其余部分不受影响
+  var wrap = document.getElementById("ximing-entry-wrap");
+  var entry = document.getElementById("ximing-entry");
+  if (!mount || !doc || !doc.dao || !doc.lun) return;
 
   var STORE = "ximing:v1:" + (doc.date || "unknown");
+  var canon = "daodejing";                 // 默认显示道德经；点「论语对读」才切到论语
+  var lastFocus = null;
   var QUAD_TPL = {
     "找差距": "这两条都在说 {{tag}}，我的言行离这个标准差在哪一步？",
     "找差异": "道家说 {{dao}}，儒家落在 {{lun}}，我更缺哪一种？",
@@ -32,79 +36,112 @@
     var t = (item && item.tags) || [];
     return t.slice(0, 2).join("、") || "这一句";
   }
-  function tip(q, dao, lun, reason) {
+  function tip(q, d, l, reason) {
     var tpl = QUAD_TPL[q] || QUAD_TPL["找自己"];
-    return tpl
-      .replace("{{tag}}", tagOf(dao, reason))
-      .replace("{{dao}}", "「" + short(dao.original, 11) + "」")
-      .replace("{{lun}}", "「" + short(lun.original, 11) + "」");
+    return tpl.replace("{{tag}}", tagOf(d, reason))
+      .replace("{{dao}}", "「" + short(d.original, 11) + "」")
+      .replace("{{lun}}", "「" + short(l.original, 11) + "」");
   }
-  function card(item, canon) {
-    var name = canon === "daodejing" ? "道德经" : "论语";
-    var h = '<article class="ximing-card" data-canon="' + canon + '">';
-    h += '<div class="ximing-src">' + name + " · " + esc(item.chapter || item.id) + "</div>";
+
+  /* ── 单部经典的正文（道：白话 + 慧惠说；儒：白话 + 义理·后人引申 + 存疑） ── */
+  function canonBlock() {
+    var isDao = canon === "daodejing";
+    var item = isDao ? doc.dao : doc.lun;
+    var h = "";
+    h += '<p class="ximing-src">' + (isDao ? "道德经" : "论语") + " · " + esc(item.chapter || item.id) + "</p>";
     h += '<p class="ximing-origin">' + esc(item.original) + "</p>";
-    if (item.plain) h += '<p class="ximing-plain"><span class="ximing-lbl">白话</span>' + esc(item.plain) +
-      (item.plain_truncated ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
-    if (item.insight) h += '<p class="ximing-insight"><span class="ximing-lbl">引申</span>' + esc(item.insight) + "</p>";
-    if (item.doubt) h += '<div class="ximing-doubt">存疑：' + esc(item.doubt) + "</div>";
-    return h + "</article>";
+    if (item.plain) {
+      h += '<p class="ximing-seg"><span class="ximing-pill"' + (isDao ? "" : ' data-canon="lunyu"') + ">白话</span>" +
+        esc(item.plain) + (item.plain_truncated ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
+    }
+    if (isDao) {
+      if (item.insight) {
+        h += '<p class="ximing-seg"><span class="ximing-pill">慧惠说</span>' + esc(item.insight) + "</p>";
+      }
+    } else {
+      if (item.insight) {
+        h += '<p class="ximing-seg"><span class="ximing-pill" data-canon="lunyu">义理 · 后人引申</span>' + esc(item.insight) + "</p>";
+      }
+      if (item.doubt) h += '<div class="ximing-doubt">存疑：' + esc(item.doubt) + "</div>";
+    }
+    return h;
+  }
+
+  /* ── 已审四段（对读层面的整体内容，两种视图下都显示） ── */
+  function interpBlock(c) {
+    var df = c.diff || {}, jb = c.jing_bian || {};
+    var h = '<div class="ximing-interp">';
+    if (c.gap) h += '<div class="ximing-seg"><span class="ximing-pill">找差距</span>' + esc(c.gap) + "</div>";
+    if (df.text) h += '<div class="ximing-seg"><span class="ximing-pill">找差异</span>' + esc(df.text) + "</div>";
+    if (jb.jing) h += '<div class="ximing-seg"><span class="ximing-pill">经</span>' + esc(jb.jing) + "</div>";
+    if (jb.bian) h += '<div class="ximing-seg"><span class="ximing-pill">变</span>' + esc(jb.bian) + "</div>";
+    return h + "</div>";
   }
 
   var q = doc.quadrant || "找自己";
-  var c = doc.content && doc.content.gap ? doc.content : null;   // 有已审四段才渲染
-  var html = "";
-  html += '<div class="ximing-head"><h2>每日袭明</h2>' +
-    (doc.source === "active" ? '<span class="ximing-reviewed">已审核</span>' : "") +
-    '<span class="ximing-date">' + esc(doc.date) + "</span></div>";
-  html += '<div class="ximing-quad"><span class="ximing-badge" data-q="' + esc(q) + '">' + esc(q) + "</span>";
-  if (!c) html += '<p class="ximing-tip">' + esc(tip(q, doc.dao, doc.lun, doc.reason)) + "</p>";
-  html += "</div>";
-  html += '<div class="ximing-cards">';
-  html += card(doc.dao, "daodejing");
-  if (doc.reason && doc.reason.indexOf("无共现标签") !== 0) html += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
-  html += card(doc.lun, "lunyu");
-  html += "</div>";
-  if (c) {
-    var df = c.diff || {}, jb = c.jing_bian || {};
-    html += '<div class="ximing-interp">';
-    if (c.gap) html += '<div class="ximing-seg"><span class="ximing-lbl">找差距</span>' + esc(c.gap) + "</div>";
-    if (df.text) html += '<div class="ximing-seg"><span class="ximing-lbl">找差异</span>' + esc(df.text) + "</div>";
-    if (jb.jing) html += '<div class="ximing-seg"><span class="ximing-lbl">经</span>' + esc(jb.jing) + "</div>";
-    if (jb.bian) html += '<div class="ximing-seg"><span class="ximing-lbl">变</span>' + esc(jb.bian) + "</div>";
-    if (c.question) html += '<div class="ximing-seg ximing-q"><span class="ximing-lbl">今日一问</span>' + esc(c.question) + "</div>";
-    if (c.doubt) html += '<div class="ximing-doubt">存疑：' + esc(c.doubt) + "</div>";
-    html += "</div>";
-  }
-  html += '<div class="ximing-actions">';
-  html += '<textarea id="ximing-note" placeholder="今日一得……可以只写半句，也可以留空。"></textarea>';
-  html += '<div class="ximing-btns">';
-  html += '<button class="ximing-keep" id="ximing-keep" type="button">记下这一得</button>';
-  html += '<button class="ximing-doubtbtn" id="ximing-doubt" type="button">说不出，存疑</button>';
-  html += "</div>";
-  html += '<p class="ximing-hint">仅本机保存 · 不上传、不统计、不显示连续天数</p>';
-  html += "</div>";
+  var c = doc.content && doc.content.gap ? doc.content : null;
 
-  mount.innerHTML = html;
-  mount.hidden = true;                       // 默认折叠：首页只显示入口链接
-
-  var wrap = document.getElementById("ximing-entry-wrap");
-  var entry = document.getElementById("ximing-entry");
-  if (wrap && entry) {
-    wrap.hidden = false;                     // 有当日数据才露出入口
-    entry.addEventListener("click", function () {
-      var open = entry.getAttribute("aria-expanded") === "true";
-      entry.setAttribute("aria-expanded", open ? "false" : "true");
-      mount.hidden = open;
-    });
+  function bodyHTML() {
+    var h = "";
+    h += '<div class="ximing-meta-line">';
+    h += '<span class="ximing-badge" data-q="' + esc(q) + '">' + esc(q) + "</span>";
+    h += "<span>" + esc(doc.date) + "</span>";
+    if (doc.source === "active") h += '<span class="ximing-reviewed">已审核</span>';
+    h += "</div>";
+    h += canonBlock();
+    if (c) {
+      h += interpBlock(c);
+    } else {
+      if (doc.reason && doc.reason.indexOf("无共现标签") !== 0) h += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
+    }
+    h += '<hr class="ximing-divider">';
+    h += '<p class="ximing-ask"><b>今日一问 · </b>' +
+      esc(c && c.question ? c.question : tip(q, doc.dao, doc.lun, doc.reason)) + "</p>";
+    h += '<div class="ximing-actions">';
+    h += '<textarea id="ximing-note" placeholder="今日一得……可以只写半句，也可以留空。"></textarea>';
+    h += '<div class="ximing-btns">';
+    h += '<button class="ximing-keep" id="ximing-keep" type="button">记下这一得</button>';
+    h += '<button class="ximing-doubtbtn" id="ximing-doubt" type="button">说不出，存疑</button>';
+    h += "</div>";
+    h += '<p class="ximing-hint">仅本机保存 · 不上传 · 不催打卡 · 不显示连续天数<br>善行无辙迹，读完可走</p>';
+    h += "</div>";
+    return h;
   }
 
-  var note = document.getElementById("ximing-note");
-  var toastEl = document.createElement("div");
-  toastEl.className = "ximing-toast";
-  document.body.appendChild(toastEl);
-  var toastTimer = null;
+  /* ── 弹窗骨架 ── */
+  mount.removeAttribute("hidden");
+  mount.className = "ximing-modal";
+  mount.setAttribute("role", "dialog");
+  mount.setAttribute("aria-modal", "true");
+  mount.setAttribute("aria-label", "每日袭明 " + (doc.date || "") + " 详情");
+  mount.innerHTML =
+    '<div class="ximing-mask" data-close="1"></div>' +
+    '<div class="ximing-dialog">' +
+      '<div class="ximing-dlg-head">' +
+        '<span class="ximing-dlg-title">每日袭明</span>' +
+        '<button class="ximing-switch" id="ximing-switch" type="button">论语对读</button>' +
+        '<button class="ximing-close" id="ximing-close" type="button" aria-label="关闭">✕</button>' +
+      "</div>" +
+      '<div class="ximing-dlg-body" id="ximing-body"></div>' +
+    "</div>";
+
+  var body = document.getElementById("ximing-body");
+  var switchBtn = document.getElementById("ximing-switch");
+
+  function paint() {
+    body.innerHTML = bodyHTML();
+    // 按钮文字即无障碍名称（不另加 aria-label，避免读屏播报与可见文字不一致）
+    switchBtn.textContent = canon === "daodejing" ? "论语对读" : "道德经对读";
+    bindNote();
+  }
+
+  var noteEl = null, toastEl = null, toastTimer = null;
   function toast(msg) {
+    if (!toastEl) {
+      toastEl = document.createElement("div");
+      toastEl.className = "ximing-toast";
+      document.body.appendChild(toastEl);
+    }
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
@@ -120,15 +157,69 @@
       return raw ? (JSON.parse(raw).text || "") : "";
     } catch (e) { return ""; }
   }
+  function bindNote() {
+    noteEl = document.getElementById("ximing-note");
+    if (!noteEl) return;
+    noteEl.value = load("note");
+    document.getElementById("ximing-keep").addEventListener("click", function () {
+      var v = noteEl.value.trim();
+      save("note", v);
+      toast(v ? "已记下 · 仅存本机" : "留空也很好 · 今天到此为止");
+    });
+    document.getElementById("ximing-doubt").addEventListener("click", function () {
+      save("doubt", noteEl.value.trim());
+      toast("已存入「存疑」· 仅存本机 · 说不出不丢人");
+    });
+  }
 
-  note.value = load("note");
-  document.getElementById("ximing-keep").addEventListener("click", function () {
-    var v = note.value.trim();
-    save("note", v);
-    toast(v ? "已记下 · 仅存本机" : "留空也很好 · 今天到此为止");
-  });
-  document.getElementById("ximing-doubt").addEventListener("click", function () {
-    save("doubt", note.value.trim());
-    toast("已存入「存疑」· 仅存本机 · 说不出不丢人");
-  });
+  /* ── 开关与滚动锁 ── */
+  var scrollY = 0;
+  function lock() {
+    scrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.position = "fixed";
+    document.body.style.top = -scrollY + "px";
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
+  }
+  function unlock() {
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.right = "";
+    document.body.style.width = "";
+    window.scrollTo(0, scrollY);
+  }
+  function open() {
+    lastFocus = entry || null;
+    paint();
+    mount.classList.add("open");
+    lock();
+    entry && entry.setAttribute("aria-expanded", "true");
+    document.getElementById("ximing-close").focus();
+  }
+  function close() {
+    mount.classList.remove("open");
+    unlock();
+    entry && entry.setAttribute("aria-expanded", "false");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  if (wrap && entry) {
+    wrap.hidden = false;
+    var meta = document.getElementById("ximing-entry-meta");
+    if (meta) meta.textContent = (doc.date || "") + " · " + q;
+    entry.addEventListener("click", open);
+    switchBtn.addEventListener("click", function () {
+      canon = canon === "daodejing" ? "lunyu" : "daodejing";
+      paint();
+    });
+    document.getElementById("ximing-close").addEventListener("click", close);
+    mount.addEventListener("click", function (e) {
+      if (e.target.getAttribute && e.target.getAttribute("data-close")) close();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && mount.classList.contains("open")) close();
+    });
+  }
 })();
