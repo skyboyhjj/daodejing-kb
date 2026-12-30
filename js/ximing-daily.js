@@ -198,7 +198,7 @@
   if (wrap && entry) {
     wrap.hidden = false;
     var meta = document.getElementById("ximing-entry-meta");
-    if (meta) meta.textContent = (doc.date || "") + " · " + q;
+    if (meta) meta.textContent = doc.date || "";
     entry.addEventListener("click", open);
     switchBtn.addEventListener("click", function () {
       canon = canon === "daodejing" ? "lunyu" : "daodejing";
