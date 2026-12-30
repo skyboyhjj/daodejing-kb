@@ -16,7 +16,7 @@
 .ximing-entry-title{display:block;font-size:1.15em;font-weight:700;color:#2e5f5f;margin-bottom:2px;}
 .ximing-entry-desc{font-size:.85em;color:#888;line-height:1.5;}
 .ximing-entry-meta{font-size:12px;color:#7a8b6f;letter-spacing:.5px;white-space:nowrap;}
-.ximing-entry-arrow{font-size:11px;color:#7a8b6f;}
+.ximing-entry-cta{font-size:12px;color:#7a8b6f;letter-spacing:.5px;white-space:nowrap;flex-shrink:0;}
 @media (max-width:600px){
   .ximing-entry-wrap{margin:24px 0 0;padding:0 12px;}
   .ximing-entry{padding:14px 16px;gap:12px;}
