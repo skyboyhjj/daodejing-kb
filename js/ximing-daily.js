@@ -83,17 +83,8 @@
 
   function bodyHTML() {
     var h = "";
-    h += '<div class="ximing-meta-line">';
-    h += '<span class="ximing-badge" data-q="' + esc(q) + '">' + esc(q) + "</span>";
-    h += "<span>" + esc(doc.date) + "</span>";
-    if (doc.source === "active") h += '<span class="ximing-reviewed">已审核</span>';
-    h += "</div>";
     h += canonBlock();
-    if (c) {
-      h += interpBlock(c);
-    } else {
-      if (doc.reason && doc.reason.indexOf("无共现标签") !== 0) h += '<div class="ximing-reason">' + esc(doc.reason) + "</div>";
-    }
+    if (c) h += interpBlock(c);
     h += '<hr class="ximing-divider">';
     h += '<p class="ximing-ask"><b>今日一问 · </b>' +
       esc(c && c.question ? c.question : tip(q, doc.dao, doc.lun, doc.reason)) + "</p>";
@@ -103,7 +94,6 @@
     h += '<button class="ximing-keep" id="ximing-keep" type="button">记下这一得</button>';
     h += '<button class="ximing-doubtbtn" id="ximing-doubt" type="button">说不出，存疑</button>';
     h += "</div>";
-    h += '<p class="ximing-hint">仅本机保存 · 不上传 · 不催打卡 · 不显示连续天数<br>善行无辙迹，读完可走</p>';
     h += "</div>";
     return h;
   }
@@ -118,7 +108,7 @@
     '<div class="ximing-mask" data-close="1"></div>' +
     '<div class="ximing-dialog">' +
       '<div class="ximing-dlg-head">' +
-        '<span class="ximing-dlg-title">每日袭明</span>' +
+        '<span class="ximing-dlg-title">每日袭明 · ' + esc(doc.date || "") + "</span>" +
         '<button class="ximing-switch" id="ximing-switch" type="button">论语对读</button>' +
         '<button class="ximing-close" id="ximing-close" type="button" aria-label="关闭">✕</button>' +
       "</div>" +
