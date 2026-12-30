@@ -72,7 +72,8 @@
     var df = c.diff || {}, jb = c.jing_bian || {};
     var h = '<div class="ximing-interp">';
     if (c.gap) h += '<div class="ximing-seg"><span class="ximing-pill">找差距</span>' + esc(c.gap) + "</div>";
-    if (df.text) h += '<div class="ximing-seg"><span class="ximing-pill">找差异</span>' + esc(df.text) + "</div>";
+    // 找差异必须两侧同看：仅在「论语对读」视图显示
+    if (df.text && canon === "lunyu") h += '<div class="ximing-seg"><span class="ximing-pill">找差异</span>' + esc(df.text) + "</div>";
     if (jb.jing) h += '<div class="ximing-seg"><span class="ximing-pill">经</span>' + esc(jb.jing) + "</div>";
     if (jb.bian) h += '<div class="ximing-seg"><span class="ximing-pill">变</span>' + esc(jb.bian) + "</div>";
     if (c.doubt) h += '<div class="ximing-doubt">存疑：' + esc(c.doubt) + "</div>";
