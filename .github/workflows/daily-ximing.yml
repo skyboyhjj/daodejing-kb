@@ -44,12 +44,14 @@ jobs:
           python tools/export_dist.py
           python tools/export_dist.py --check
 
-      - name: Generate data/daily.js
+      - name: Publish data/daily.js（走发布闸门，不是直接 gen_daily）
         run: |
           set -euo pipefail
           cd /tmp/sv
-          python tools/gen_daily.py --selfcheck
-          python tools/gen_daily.py --js "$GITHUB_WORKSPACE/data/daily.js"
+          # 发布决策依赖 daily/publish.json（publish_mode / gate_until）与 daily/active/<date>.json
+          # 未过门禁或无已审内容 → 自动 fallback；绝不把未审内容当已审发布
+          python tools/daily_publish.py --check
+          python tools/daily_publish.py --js "$GITHUB_WORKSPACE/data/daily.js"
 
       - name: Commit if changed
         run: |
