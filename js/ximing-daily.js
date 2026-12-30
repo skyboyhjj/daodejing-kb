@@ -75,6 +75,7 @@
     if (df.text) h += '<div class="ximing-seg"><span class="ximing-pill">找差异</span>' + esc(df.text) + "</div>";
     if (jb.jing) h += '<div class="ximing-seg"><span class="ximing-pill">经</span>' + esc(jb.jing) + "</div>";
     if (jb.bian) h += '<div class="ximing-seg"><span class="ximing-pill">变</span>' + esc(jb.bian) + "</div>";
+    if (c.doubt) h += '<div class="ximing-doubt">存疑：' + esc(c.doubt) + "</div>";
     return h + "</div>";
   }
 
