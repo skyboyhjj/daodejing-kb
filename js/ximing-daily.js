@@ -70,7 +70,10 @@
     if (item.plain) {
       var pl = plainOf(item);
       h += '<p class="ximing-seg"><span class="ximing-pill"' + (isDao ? "" : ' data-canon="lunyu"') + ">白话</span>" +
-        esc(pl.text) + (pl.cut ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
+        esc(pl.text) + (pl.cut ? '<span class="ximing-cut">已节选</span>' : "") +
+        (pl.cut && isDao
+          ? '<a class="ximing-full" href="chapters/' + esc(String(item.id)) + '.html" target="_blank" rel="noopener">完整读解 →</a>'
+          : "") + "</p>";
     }
     if (isDao) {
       if (item.insight) {
@@ -138,6 +141,7 @@
 
   var body = document.getElementById("ximing-body");
   var switchBtn = document.getElementById("ximing-switch");
+  var dlgEl = mount.querySelector(".ximing-dialog");   // 滚动容器：结构固定，缓存一次
 
   function paint() {
     body.innerHTML = bodyHTML();
@@ -193,6 +197,32 @@
 
   /* ── 开关与滚动锁 ── */
   var scrollY = 0;
+  /* 两侧各自记住滚动位置：切走时保存、切回时恢复；首次进入某侧为 0 */
+  var scrollMemo = { daodejing: 0, lunyu: 0 };
+  function dialogEl() { return dlgEl; }
+  /* 实时记录当前这一侧读到哪儿：不依赖点击瞬间读取，避免时序问题。
+     恢复滚动期间（restoring）忽略 scroll 事件，否则重建内容时的归零会覆盖记忆值。 */
+  var restoring = false;
+  if (dlgEl) {
+    dlgEl.addEventListener("scroll", function () {
+      if (!restoring) scrollMemo[canon] = dlgEl.scrollTop;
+    }, { passive: true });
+  }
+  function setDialogScroll(top) {
+    restoring = true;
+    function apply() {
+      var d = dialogEl();
+      if (!d) return;
+      d.style.scrollBehavior = "auto";
+      d.scrollTop = top;
+    }
+    apply();
+    requestAnimationFrame(apply);
+    requestAnimationFrame(function () { requestAnimationFrame(apply); });
+    /* 解锁窗口要覆盖「内容重建 → 布局完成 → 归零事件」全过程，慢网络下可能远超 200ms */
+    setTimeout(function () { apply(); }, 200);
+    setTimeout(function () { apply(); restoring = false; }, 600);
+  }
   function lock() {
     scrollY = window.scrollY || window.pageYOffset || 0;
     document.body.style.position = "fixed";
@@ -211,7 +241,9 @@
   }
   function open() {
     lastFocus = entry || null;
+    scrollMemo = { daodejing: 0, lunyu: 0 };   // 每次打开都从各自顶部开始
     paint();
+    setDialogScroll(0);
     mount.classList.add("open");
     lock();
     entry && entry.setAttribute("aria-expanded", "true");
@@ -230,8 +262,11 @@
     if (meta) meta.textContent = doc.date || "";
     entry.addEventListener("click", open);
     switchBtn.addEventListener("click", function () {
+      var d = dialogEl();
+      if (d) scrollMemo[canon] = d.scrollTop;        // 记住当前这一侧读到哪里
       canon = canon === "daodejing" ? "lunyu" : "daodejing";
       paint();
+      setDialogScroll(scrollMemo[canon]);            // 回到另一侧上次的位置（首次为 0）
     });
     document.getElementById("ximing-close").addEventListener("click", close);
     mount.addEventListener("click", function (e) {
