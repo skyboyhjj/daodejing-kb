@@ -43,16 +43,34 @@
       .replace("{{lun}}", "「" + short(l.original, 11) + "」");
   }
 
+  /* 底本：从 item.source 抽「原文据…」后的底本名，完整句挂 title */
+  function editionOf(item) {
+    var m = /原文据([^（(；;]+)/.exec((item && item.source) || "");
+    return m ? m[1].trim() : "";
+  }
+  /* 白话：超过 40 字按前端截断（优先在句读处断）并标记「已节选」（不改数据原文） */
+  function plainOf(item) {
+    var t = String(item.plain || ""), max = 40;
+    if (t.length <= max) return { text: t, cut: !!item.plain_truncated };
+    var head = t.slice(0, max);
+    var m = Math.max(head.lastIndexOf("。"), head.lastIndexOf("；"), head.lastIndexOf("，"));
+    var cut = m >= 12 ? m + 1 : max;
+    return { text: t.slice(0, cut) + "…", cut: true };
+  }
+
   /* ── 单部经典的正文（道：白话 + 慧惠说；儒：白话 + 义理·后人引申 + 存疑） ── */
   function canonBlock() {
     var isDao = canon === "daodejing";
     var item = isDao ? doc.dao : doc.lun;
+    var ed = editionOf(item);
     var h = "";
-    h += '<p class="ximing-src">' + (isDao ? "道德经" : "论语") + " · " + esc(item.chapter || item.id) + "</p>";
+    h += '<p class="ximing-src">' + (isDao ? "道德经" : "论语") + " · " + esc(item.chapter || item.id) +
+      (ed ? '<span class="ximing-edition" title="' + esc(item.source) + '">' + esc(ed) + "</span>" : "") + "</p>";
     h += '<p class="ximing-origin">' + esc(item.original) + "</p>";
     if (item.plain) {
+      var pl = plainOf(item);
       h += '<p class="ximing-seg"><span class="ximing-pill"' + (isDao ? "" : ' data-canon="lunyu"') + ">白话</span>" +
-        esc(item.plain) + (item.plain_truncated ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
+        esc(pl.text) + (pl.cut ? '<span class="ximing-cut">已节选</span>' : "") + "</p>";
     }
     if (isDao) {
       if (item.insight) {
@@ -91,11 +109,12 @@
     h += '<p class="ximing-ask"><b>今日一问 · </b>' +
       esc(c && c.question ? c.question : tip(q, doc.dao, doc.lun, doc.reason)) + "</p>";
     h += '<div class="ximing-actions">';
-    h += '<textarea id="ximing-note" placeholder="今日一得……可以只写半句，也可以留空。"></textarea>';
+    h += '<textarea id="ximing-note" placeholder="今日一得……仅存本机，不上传"></textarea>';
     h += '<div class="ximing-btns">';
     h += '<button class="ximing-keep" id="ximing-keep" type="button">记下这一得</button>';
     h += '<button class="ximing-doubtbtn" id="ximing-doubt" type="button">说不出，存疑</button>';
     h += "</div>";
+    h += '<p class="ximing-privacy">仅存本机 · 不上传 · <button class="ximing-clear" id="ximing-clear" type="button">清空本机记录</button></p>';
     h += "</div>";
     return h;
   }
@@ -161,6 +180,14 @@
     document.getElementById("ximing-doubt").addEventListener("click", function () {
       save("doubt", noteEl.value.trim());
       toast("已存入「存疑」· 仅存本机 · 说不出不丢人");
+    });
+    document.getElementById("ximing-clear").addEventListener("click", function () {
+      try {
+        localStorage.removeItem(STORE + ":note");
+        localStorage.removeItem(STORE + ":doubt");
+      } catch (e) { /* 隐私模式：忽略 */ }
+      noteEl.value = "";
+      toast("已清空本机记录");
     });
   }
 
